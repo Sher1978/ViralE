@@ -1,4 +1,4 @@
-import { getModel, normalizeModelName } from '@/lib/ai/gemini';
+import { getCandidateModels, getModel, normalizeModelName } from '@/lib/ai/gemini';
 import { GoogleGenAI, Type } from '@google/genai';
 import { strategistService } from '@/lib/services/strategistService';
 import { strategistServerService } from '@/lib/services/strategistServerService';
@@ -199,7 +199,7 @@ export async function POST(req: Request) {
           const base64 = Buffer.from(arrayBuffer).toString('base64');
           
           const aiClient = new GoogleGenAI({ apiKey: geminiApiKey || process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY || "" });
-          const modelsToTry = [process.env.GEMINI_MODEL || 'gemini-3.5-flash', 'gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-3.1-flash-lite'];
+          const modelsToTry = getCandidateModels('fast', process.env.GEMINI_MODEL);
           let text = '';
           
           for (const rawModelName of modelsToTry) {

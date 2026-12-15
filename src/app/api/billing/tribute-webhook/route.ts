@@ -1,15 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
+import { PLANS, normalizePlanId, PlanId } from '@/lib/pricing';
 
 const TRIBUTE_API_KEY = process.env.TRIBUTE_API_KEY;
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-
-// Map plans to credits
-const PLAN_CREDITS = {
-  starter: 400,
-  pro: 1000,
-  scale: 3000,
-};
 
 export async function GET() {
   return NextResponse.json({ status: 'ok', service: 'Tribute Webhook' });
@@ -74,28 +68,27 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true, message: 'Missing telegram_user_id in payload' });
       }
 
-      // Determine tier based on subscription ID or Name mapping
-      let tier: 'starter' | 'pro' | 'scale' | null = null;
+      // Determine tier based on subscription ID or Name mapping (supports both new & legacy IDs)
+      let tier: PlanId | null = null;
 
-      const envStarterId = process.env.TRIBUTE_STARTER_SUB_ID;
+      const envCreatorId = process.env.TRIBUTE_CREATOR_SUB_ID || process.env.TRIBUTE_STARTER_SUB_ID;
       const envProId = process.env.TRIBUTE_PRO_SUB_ID;
-      const envScaleId = process.env.TRIBUTE_SCALE_SUB_ID;
+      const envAgencyId = process.env.TRIBUTE_AGENCY_SUB_ID || process.env.TRIBUTE_SCALE_SUB_ID;
 
-      if (envStarterId && subscriptionId === envStarterId) {
-        tier = 'starter';
+      if (envCreatorId && subscriptionId === envCreatorId) {
+        tier = 'creator';
       } else if (envProId && subscriptionId === envProId) {
         tier = 'pro';
-      } else if (envScaleId && subscriptionId === envScaleId) {
-        tier = 'scale';
+      } else if (envAgencyId && subscriptionId === envAgencyId) {
+        tier = 'agency';
       } else {
-        // Fallback to name matching
         const nameLower = subscriptionName.toLowerCase();
-        if (nameLower.includes('starter')) {
-          tier = 'starter';
+        if (nameLower.includes('creator') || nameLower.includes('starter')) {
+          tier = 'creator';
         } else if (nameLower.includes('pro')) {
           tier = 'pro';
-        } else if (nameLower.includes('scale')) {
-          tier = 'scale';
+        } else if (nameLower.includes('agency') || nameLower.includes('scale')) {
+          tier = 'agency';
         }
       }
 
@@ -104,7 +97,8 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true, message: 'Unmapped subscription' });
       }
 
-      const credits = PLAN_CREDITS[tier];
+      const planConfig = PLANS[normalizePlanId(tier)];
+      const credits = planConfig.monthlyCredits;
 
       // 3. Database operations
       const { supabaseAdmin } = await import('@/lib/supabase');
@@ -117,7 +111,7 @@ export async function POST(req: NextRequest) {
         .eq('telegram_id', telegramId)
         .single();
 
-      // Fallback: search auth users list by metadata or email if profile not found by telegram_id
+      // Fallback: search auth users list by metadata if profile not found by telegram_id
       if (findError || !profile) {
         const { data: { users } } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 }).catch(() => ({ data: { users: [] } }));
         const matchedUser = users?.find((u: any) => String(u.user_metadata?.telegram_id) === String(telegramId) || u.user_metadata?.username === username);
@@ -133,8 +127,12 @@ export async function POST(req: NextRequest) {
       }
 
       // Add credits and update subscription status/tier
-      await addCredits(supabaseAdmin, profile.id, credits, 'top_up');
-      
+      await addCredits(supabaseAdmin, profile.id, credits, 'top_up', {
+        provider: 'tribute',
+        tier,
+        subscription_id: subscriptionId,
+      });
+
       const { error: updateError } = await supabaseAdmin
         .from('profiles')
         .update({
@@ -177,8 +175,7 @@ export async function POST(req: NextRequest) {
       // Handle 30% Referral Commission Accrual
       if (profile.referred_by_id) {
         try {
-          const tributePricesUsd: Record<string, number> = { starter: 9.9, pro: 19.9, scale: 39.9 };
-          const paymentAmountUsd = tributePricesUsd[tier] || 9.9;
+          const paymentAmountUsd = planConfig.priceUsd || 19;
           const earnedUsd = Math.round(paymentAmountUsd * 0.30 * 100) / 100;
 
           if (earnedUsd > 0) {
@@ -214,8 +211,8 @@ export async function POST(req: NextRequest) {
               if (inviter.telegram_id && TELEGRAM_BOT_TOKEN) {
                 const isRu = inviter.preferred_language === 'ru';
                 const msg = isRu
-                  ? `🎉 *Новое реферальное вознаграждение +$${earnedUsd.toFixed(2)} USD!*\n\nВаш реферал оплатил тариф *${tier.toUpperCase()}*. 30% комиссии зачислено на ваш баланс!\n\n💳 Текущий партнерский баланс: *$${newPartnerBal.toFixed(2)} USD*`
-                  : `🎉 *New Referral Reward +$${earnedUsd.toFixed(2)} USD!*\n\nYour referral purchased *${tier.toUpperCase()}* plan. 30% commission added to your balance!\n\n💳 Current Partner Balance: *$${newPartnerBal.toFixed(2)} USD*`;
+                  ? `🎉 *Новое реферальное вознаграждение +$${earnedUsd.toFixed(2)} USD!*\n\nВаш реферал оплатил тариф *${planConfig.name}*. 30% комиссии зачислено на ваш баланс!\n\n💳 Текущий партнерский баланс: *$${newPartnerBal.toFixed(2)} USD*`
+                  : `🎉 *New Referral Reward +$${earnedUsd.toFixed(2)} USD!*\n\nYour referral purchased *${planConfig.name}* plan. 30% commission added to your balance!\n\n💳 Current Partner Balance: *$${newPartnerBal.toFixed(2)} USD*`;
 
                 fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
                   method: 'POST',
@@ -233,10 +230,10 @@ export async function POST(req: NextRequest) {
       // 4. Send Telegram Notification
       if (TELEGRAM_BOT_TOKEN) {
         const locale = (profile.preferred_language === 'ru') ? 'ru' : 'en';
-        
+
         const successText = locale === 'ru'
-          ? `💳 *Подписка Tribute успешно активирована!*\n\nВаш тариф повышен до *${tier.toUpperCase()}*.\nНа ваш баланс начислено *${credits}* кредитов. Спасибо за доверие! 🚀`
-          : `💳 *Tribute Subscription successfully activated!*\n\nYour plan has been upgraded to *${tier.toUpperCase()}*.\nYour balance has been credited with *${credits}* credits. Thank you for your support! 🚀`;
+          ? `💳 *Подписка Tribute успешно активирована!*\n\nВаш тариф повышен до *${planConfig.name}*.\nНа ваш баланс начислено *${credits}* кредитов. Спасибо за доверие! 🚀`
+          : `💳 *Tribute Subscription successfully activated!*\n\nYour plan has been upgraded to *${planConfig.name}*.\nYour balance has been credited with *${credits}* credits. Thank you for your support! 🚀`;
 
         try {
           await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {

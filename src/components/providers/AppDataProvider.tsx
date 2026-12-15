@@ -32,7 +32,7 @@ const AppDataContext = createContext<AppDataContextType | undefined>(undefined);
 
 export function checkLabAccess(profile?: { tier?: string | null } | null): boolean {
   if (!profile) return false;
-  if (profile.tier === 'scale' || profile.tier === 'superadmin') return true;
+  if (profile.tier === 'scale' || profile.tier === 'agency' || profile.tier === 'superadmin') return true;
   if (typeof window !== 'undefined') {
     try {
       return window.localStorage.getItem('virale_dev_lab_enabled') === 'true';

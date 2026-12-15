@@ -1,4 +1,7 @@
 import { SupabaseClient } from '@supabase/supabase-js';
+import { OPERATION_COSTS } from './pricing';
+
+export { OPERATION_COSTS };
 
 export const CREDIT_COSTS = {
   GENERATE_SCRIPT: 15,
@@ -8,7 +11,8 @@ export const CREDIT_COSTS = {
   ANIMATION_PREMIUM: 15,
   AI_LOOK_POLISH: 2,
   RENDER_PREVIEW: 15,
-  PRO_RENDER: 35,
+  PRO_RENDER: OPERATION_COSTS.RENDER_TALKING_HEAD_60S,
+  SKILL_EXTRACT: OPERATION_COSTS.SKILL_EXTRACT,
   AVATAR_HEYGEN: 0,
   AVATAR_HIGGSFIELD: 0,
   REGENERATE_BLOCK: 2,
@@ -35,7 +39,7 @@ export async function checkBalance(supabase: SupabaseClient, userId: string) {
           .insert({ id: userId, credits_balance: 50 })
           .select('credits_balance')
           .single();
-        
+
         if (createError) throw createError;
         return newProfile.credits_balance;
       }
@@ -57,6 +61,10 @@ export async function deductCredits(
   forceDeduct: boolean = false,
   metadata?: any
 ) {
+  if (amount <= 0) {
+    return true;
+  }
+
   // 1. Fetch current balance & tier
   const { data: profile, error: fetchError } = await supabase
     .from('profiles')
@@ -66,15 +74,16 @@ export async function deductCredits(
 
   if (fetchError) throw fetchError;
 
-
   const currentBalance = profile?.credits_balance || 0;
 
   if (currentBalance < amount) {
-    const shotstackApiKey = process.env.SHOTSTACK_API_KEY || '';
-    const isStage = shotstackApiKey.startsWith('v1-stage-') || process.env.NODE_ENV === 'development' || !shotstackApiKey;
-    
-    if (isStage) {
-      console.warn(`[Credits] Insufficient credits (${currentBalance} < ${amount}) but allowing render in Sandbox/Stage environment!`);
+    const allowDevBypass =
+      !forceDeduct &&
+      process.env.NODE_ENV === 'development' &&
+      process.env.ALLOW_DEV_CREDIT_BYPASS === 'true';
+
+    if (allowDevBypass) {
+      console.warn(`[Credits] Insufficient credits (${currentBalance} < ${amount}) — bypassed in local dev mode.`);
       return true;
     }
     throw new Error('INSUFFICIENT_CREDITS');
@@ -84,7 +93,7 @@ export async function deductCredits(
   // We only update if the balance is still what we just read
   const { data, error: updateError } = await supabase
     .from('profiles')
-    .update({ 
+    .update({
       credits_balance: currentBalance - amount
     })
     .eq('id', userId)
@@ -92,10 +101,9 @@ export async function deductCredits(
     .select(); // select() returns the updated row(s)
 
   if (updateError) throw updateError;
-  
+
   // If no row was updated (data is empty), it means the balance changed concurrently
   if (!data || data.length === 0) {
-    // Retry once or throw error
     console.warn(`[Credits] Optimistic lock failed for ${userId}. Retrying...`);
     return deductCredits(supabase, userId, amount, type, projectId, forceDeduct, metadata);
   }
@@ -126,10 +134,10 @@ export async function addCredits(
   metadata?: any
 ) {
   const balance = await checkBalance(supabase, userId);
-  
+
   const { error: updateError } = await supabase
     .from('profiles')
-    .update({ 
+    .update({
       credits_balance: balance + amount
     })
     .eq('id', userId);
@@ -146,6 +154,82 @@ export async function addCredits(
     });
 
   if (logError) throw logError;
+
+  return true;
+}
+
+/**
+ * Idempotently refunds credits to a user when a render or extraction job fails.
+ * When `metadata.jobId` is provided, atomically marks `render_jobs.credits_refunded`
+ * so double refunds cannot occur.
+ */
+export async function refundCredits(
+  supabaseAdmin: SupabaseClient,
+  userId: string,
+  amount: number,
+  reason: string,
+  projectId?: string,
+  metadata?: Record<string, any> & { jobId?: string }
+): Promise<boolean> {
+  if (!userId || amount <= 0) return false;
+
+  if (metadata?.jobId) {
+    const { data: claimed, error: claimErr } = await supabaseAdmin
+      .from('render_jobs')
+      .update({ credits_refunded: true })
+      .eq('id', metadata.jobId)
+      .eq('credits_refunded', false)
+      .select('id');
+
+    if (claimErr) {
+      console.warn('[Credits] Could not check/mark credits_refunded on render_jobs:', claimErr.message);
+      return false;
+    }
+    if (!claimed || claimed.length === 0) {
+      console.log(`[Credits] Refund skipped for job ${metadata.jobId} (already refunded).`);
+      return false;
+    }
+  }
+
+  const { data: profile, error: fetchErr } = await supabaseAdmin
+    .from('profiles')
+    .select('credits_balance')
+    .eq('id', userId)
+    .single();
+
+  if (fetchErr || !profile) {
+    console.error('[Credits] Failed to fetch profile for refund:', fetchErr);
+    return false;
+  }
+
+  const currentBalance = profile.credits_balance || 0;
+  const { data: updated, error: updateErr } = await supabaseAdmin
+    .from('profiles')
+    .update({ credits_balance: currentBalance + amount })
+    .eq('id', userId)
+    .eq('credits_balance', currentBalance)
+    .select('id');
+
+  if (updateErr) {
+    console.error('[Credits] Refund update failed:', updateErr);
+    return false;
+  }
+
+  if (!updated || updated.length === 0) {
+    const { jobId: _ignored, ...restMeta } = metadata || {};
+    return refundCredits(supabaseAdmin, userId, amount, reason, projectId, restMeta);
+  }
+
+  await supabaseAdmin
+    .from('credits_transactions')
+    .insert({
+      user_id: userId,
+      amount,
+      transaction_type: 'REFUND',
+      description: reason,
+      project_id: projectId,
+      metadata: metadata || {},
+    });
 
   return true;
 }

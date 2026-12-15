@@ -1,81 +1,93 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, CreditCard } from 'lucide-react';
 import { CreditBadge } from '@/components/ui/CreditBadge';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
+import { useRouter } from '@/navigation';
+import { PLANS, TOP_UP_PACKAGES } from '@/lib/pricing';
 
-const PLANS = [
+const UI_PLANS = [
   {
-    id: 'starter',
-    name: 'Starter',
-    price: '9.90',
-    credits: 1000,
-    packs: 20,
+    ...PLANS.creator,
+    price: String(PLANS.creator.priceUsd),
+    credits: PLANS.creator.monthlyCredits,
+    packs: Math.round(PLANS.creator.monthlyCredits / 30),
     icon: '🌱',
     color: '#4D9EFF',
-    features: [
-      'credits',
-      'packs',
-      'scriptLab',
-      'storyboard',
-      'delivery',
-    ],
+    featureLabels: {
+      ru: ['600 CR / мес (~18–20 видео)', '2 персональных скилла монтажа', '1080p без watermark + авто-паузы', 'Режимы: Видео, Голос, OpenAI TTS'],
+      en: ['600 CR / mo (~18–20 videos)', '2 custom montage skills', '1080p no watermark + jump-cut', 'Video, Voice & OpenAI TTS modes'],
+    },
   },
   {
-    id: 'pro',
-    name: 'Pro',
-    price: '19.90',
-    credits: 2500,
-    packs: 50,
+    ...PLANS.pro,
+    price: String(PLANS.pro.priceUsd),
+    credits: PLANS.pro.monthlyCredits,
+    packs: Math.round(PLANS.pro.monthlyCredits / 35),
     icon: '⚡',
     color: '#00FFCC',
     popular: true,
-    features: [
-      'credits',
-      'packs',
-      'aiStrategist',
-      'scriptLabAi',
-      'storyboardRegen',
-      'platforms',
-      'priority',
-    ],
+    featureLabels: {
+      ru: ['1 800 CR / мес (~50 роликов)', '10 персональных скиллов', 'ElevenLabs + клон голоса + Flux AI B-Roll', 'Чат-доработка и самообучение скилла'],
+      en: ['1,800 CR / mo (~50 videos)', '10 custom montage skills', 'ElevenLabs + Voice Clone + Flux AI B-Roll', 'Skill chat refine & self-learning rules'],
+    },
   },
   {
-    id: 'scale',
-    name: 'Scale + AI Lab',
-    price: '39.90',
-    credits: 6000,
-    packs: 120,
+    ...PLANS.agency,
+    price: String(PLANS.agency.priceUsd),
+    credits: PLANS.agency.monthlyCredits,
+    packs: Math.round(PLANS.agency.monthlyCredits / 35),
     icon: '🚀',
     color: '#9B5FFF',
-    features: [
-      'everythingPro',
-      'credits',
-      'packs',
-      'faceSwap',
-      'byok',
-      'autoposting',
-      'team',
-      'support',
-    ],
+    featureLabels: {
+      ru: ['6 000 CR / мес (~170 роликов)', '50 скиллов для клиентов', '4K / 60fps + AI-видео B-Roll + BYOK', 'Кастомные HTML/GSAP-сцены (Уровень 2)'],
+      en: ['6,000 CR / mo (~170 videos)', '50 client montage skills', '4K / 60fps + AI video B-Roll + BYOK', 'Custom HTML/GSAP scenes (Level 2)'],
+    },
   },
-];
-
-const TOP_UP_OPTIONS = [
-  { credits: 50, price: '4', packKey: 'pack1Label' },
-  { credits: 200, price: '12', packKey: 'pack4Label' },
-  { credits: 500, price: '29', packKey: 'pack10Label' },
 ];
 
 export default function BillingPage() {
   const t = useTranslations('billing');
   const tc = useTranslations('common');
+  const locale = useLocale();
+  const router = useRouter();
   const [selectedPlan, setSelectedPlan] = useState('pro');
   const [selectedTopUp, setSelectedTopUp] = useState<number | null>(null);
+  const [stats, setStats] = useState<{
+    creditsBalance: number;
+    monthlyLimit: number;
+    usedThisMonth: number;
+    tier: string;
+    maxSkills: number;
+  }>({
+    creditsBalance: 0,
+    monthlyLimit: 60,
+    usedThisMonth: 0,
+    tier: 'free',
+    maxSkills: 0,
+  });
 
-  // Helper for rendering localized price symbols or currency
-  const isEn = tc('credits') === 'cr.';
+  useEffect(() => {
+    fetch('/api/billing/stats')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && typeof data.creditsBalance === 'number') {
+          setStats({
+            creditsBalance: data.creditsBalance,
+            monthlyLimit: data.monthlyLimit || 60,
+            usedThisMonth: data.usedThisMonth || 0,
+            tier: data.tier || 'free',
+            maxSkills: data.maxSkills ?? 0,
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const isRu = locale === 'ru';
+  const approxPacks = Math.floor(stats.creditsBalance / 30);
+  const usagePct = Math.min(100, Math.round((stats.usedThisMonth / Math.max(1, stats.monthlyLimit)) * 100));
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -90,7 +102,7 @@ export default function BillingPage() {
             {t('title')}
           </h1>
         </div>
-        <CreditBadge credits={840} packs={8} />
+        <CreditBadge credits={stats.creditsBalance} packs={approxPacks} />
       </div>
 
       {/* Current balance card */}
@@ -105,10 +117,12 @@ export default function BillingPage() {
           <div>
             <p className="text-[9px] text-white/30 uppercase tracking-widest">{t('currentBalance')}</p>
             <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-4xl font-black text-white">840</span>
+              <span className="text-4xl font-black text-white">{stats.creditsBalance}</span>
               <span className="text-sm text-white/40">{t('creditsLabel')}</span>
             </div>
-            <p className="text-[10px] text-white/30 mt-1">{t('packsApprox', { n: 8 })}</p>
+            <p className="text-[10px] text-white/30 mt-1">
+              {t('packsApprox', { n: approxPacks })} · {stats.tier.toUpperCase()} ({stats.maxSkills} {isRu ? 'скиллов' : 'skills'})
+            </p>
           </div>
           <div
             className="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl"
@@ -124,11 +138,11 @@ export default function BillingPage() {
         {/* Progress bar */}
         <div>
           <div className="flex justify-between text-[9px] text-white/30 mb-1.5">
-            <span>{t('usedThisMonth', { used: 160 })}</span>
-            <span>{t('proLimit', { limit: 1000 })}</span>
+            <span>{t('usedThisMonth', { used: stats.usedThisMonth })}</span>
+            <span>{t('proLimit', { limit: stats.monthlyLimit })}</span>
           </div>
           <div className="progress-bar">
-            <div className="progress-fill" style={{ width: '16%' }} />
+            <div className="progress-fill" style={{ width: `${usagePct}%` }} />
           </div>
         </div>
       </div>
@@ -139,9 +153,9 @@ export default function BillingPage() {
           {t('topUpTitle')}
         </p>
         <div className="grid grid-cols-3 gap-2">
-          {TOP_UP_OPTIONS.map((opt, i) => (
+          {TOP_UP_PACKAGES.map((opt, i) => (
             <button
-              key={opt.credits}
+              key={opt.id}
               className="rounded-2xl p-3 text-center transition-all hover:scale-105 active:scale-95"
               style={{
                 background: selectedTopUp === i ? 'rgba(0,255,204,0.12)' : 'rgba(255,255,255,0.04)',
@@ -150,20 +164,27 @@ export default function BillingPage() {
               onClick={() => setSelectedTopUp(i === selectedTopUp ? null : i)}
             >
               <div className="font-black text-sm text-white">{opt.credits} {tc('credits')}</div>
-              <div className="text-[9px] text-white/30">{t(opt.packKey as any)}</div>
+              <div className="text-[9px] text-white/30">~{opt.approxVideos} {isRu ? 'видео' : 'videos'}</div>
               <div
                 className="text-[11px] font-bold mt-1"
                 style={{ color: selectedTopUp === i ? '#00FFCC' : 'rgba(255,255,255,0.5)' }}
               >
-                ${opt.price}
+                ${opt.priceUsd} · {opt.starsPrice}⭐
               </div>
             </button>
           ))}
         </div>
         {selectedTopUp !== null && (
-          <button className="btn-primary w-full rounded-2xl py-4 animate-slide-up" style={{ opacity: 1 }}>
+          <button
+            onClick={() => router.push('/app/profile/subscription')}
+            className="btn-primary w-full rounded-2xl py-4 animate-slide-up"
+            style={{ opacity: 1 }}
+          >
             <CreditCard className="w-4 h-4" />
-            {t('payBtn', { credits: TOP_UP_OPTIONS[selectedTopUp].credits, price: TOP_UP_OPTIONS[selectedTopUp].price })}
+            {t('payBtn', {
+              credits: TOP_UP_PACKAGES[selectedTopUp].credits,
+              price: TOP_UP_PACKAGES[selectedTopUp].priceUsd,
+            })}
           </button>
         )}
       </div>
@@ -173,7 +194,7 @@ export default function BillingPage() {
         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/30">
           {t('plansTitle')}
         </p>
-        {PLANS.map((plan) => {
+        {UI_PLANS.map((plan) => {
           const isSelected = selectedPlan === plan.id;
           return (
             <div
@@ -209,26 +230,30 @@ export default function BillingPage() {
                         </span>
                       )}
                     </div>
-                    <p className="text-[10px] text-white/30">{plan.credits} {tc('credits')} · {plan.packs} {tc('packs')}</p>
+                    <p className="text-[10px] text-white/30">
+                      {plan.credits} {tc('credits')} · {plan.maxSkills} {isRu ? 'скиллов' : 'skills'}
+                    </p>
                   </div>
                 </div>
                 <div className="text-right">
                   <div className="font-black text-sm text-white">${plan.price}</div>
-                  <div className="text-[9px] text-white/20">{t('perMonth')}</div>
+                  <div className="text-[9px] text-white/20">{plan.starsPrice}⭐ · {t('perMonth')}</div>
                 </div>
               </div>
 
               {isSelected && (
                 <div className="space-y-1.5 animate-slide-up" style={{ opacity: 1 }}>
-                  {plan.features.map((featKey) => (
-                    <div key={featKey} className="flex items-center gap-2">
+                  {(isRu ? plan.featureLabels.ru : plan.featureLabels.en).map((feat) => (
+                    <div key={feat} className="flex items-center gap-2">
                       <Check className="w-3 h-3 shrink-0" style={{ color: plan.color }} />
-                      <span className="text-[11px] text-white/50">
-                        {t(`features.${featKey}` as any, { n: featKey === 'credits' ? plan.credits : plan.packs })}
-                      </span>
+                      <span className="text-[11px] text-white/50">{feat}</span>
                     </div>
                   ))}
                   <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      router.push('/app/profile/subscription');
+                    }}
                     className="w-full py-3 rounded-xl font-bold text-xs uppercase tracking-widest mt-3 transition-all hover:scale-[1.02]"
                     style={{
                       background: `linear-gradient(135deg, ${plan.color}CC, ${plan.color})`,

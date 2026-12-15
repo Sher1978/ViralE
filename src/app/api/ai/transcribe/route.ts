@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
-import { normalizeModelName } from '@/lib/ai/gemini';
+import { getCandidateModels, normalizeModelName } from '@/lib/ai/gemini';
 
 export const maxDuration = 120; // Large iOS videos need more time
 
@@ -87,6 +87,8 @@ export async function POST(req: NextRequest) {
         whisperForm.append('file', new File([file], fileName, { type: whisperMime }));
         whisperForm.append('model', 'whisper-1');
         whisperForm.append('response_format', 'verbose_json');
+        whisperForm.append('timestamp_granularities[]', 'word');
+        whisperForm.append('timestamp_granularities[]', 'segment');
 
         const whisperRes = await fetch('https://api.openai.com/v1/audio/transcriptions', {
           method: 'POST',
@@ -96,12 +98,29 @@ export async function POST(req: NextRequest) {
 
         if (whisperRes.ok) {
           const whisperData = await whisperRes.json();
+          const words = (whisperData.words || []).map((w: any) => ({
+            word: String(w.word || '').trim(),
+            startSec: Number(w.start) || 0,
+            endSec: Number(w.end) || Number(w.start) || 0,
+            accent: String(w.word || '').trim().length >= 6 || /\d/.test(String(w.word || '')),
+          })).filter((w: any) => w.word.length > 0);
+
           const transcript = (whisperData.segments || []).map((s: any) => ({
             text: s.text.trim(), start: s.start, end: s.end, accent: true
           }));
-          if (transcript.length > 0) {
-            console.log(`[Transcribe] Whisper success, words: ${transcript.length}`);
-            return NextResponse.json({ transcript });
+
+          // Fallback: if Whisper returned words without segments, synthesize transcript entries from words
+          const finalTranscript = transcript.length > 0
+            ? transcript
+            : words.map((w: any) => ({ text: w.word, start: w.startSec, end: w.endSec, accent: w.accent }));
+
+          if (finalTranscript.length > 0 || words.length > 0) {
+            console.log(`[Transcribe] Whisper success, segments: ${finalTranscript.length}, words: ${words.length}`);
+            return NextResponse.json({
+              transcript: finalTranscript,
+              words,
+              durationSec: Number(whisperData.duration) || undefined,
+            });
           }
         } else {
           const errText = await whisperRes.text();
@@ -120,7 +139,7 @@ export async function POST(req: NextRequest) {
       client: GoogleGenAI,
       parts: any[]
     ) => {
-      const models = [process.env.GEMINI_MODEL || 'gemini-3.5-flash', 'gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-3.1-flash-lite'];
+      const models = getCandidateModels('fast', process.env.GEMINI_MODEL);
       let lastError: any = null;
       for (const rawModel of models) {
         const modelName = normalizeModelName(rawModel);
@@ -153,7 +172,15 @@ export async function POST(req: NextRequest) {
           { inlineData: { mimeType: geminiMime, data: base64 } },
         ]);
         const transcript = parseTranscript(result.text);
-        if (transcript) return NextResponse.json({ transcript });
+        if (transcript) {
+          const words = transcript.map((t: any) => ({
+            word: String(t.text || '').trim(),
+            startSec: Number(t.start) || 0,
+            endSec: Number(t.end) || Number(t.start) || 0,
+            accent: Boolean(t.accent),
+          })).filter((w: any) => w.word.length > 0);
+          return NextResponse.json({ transcript, words });
+        }
       } catch (e: any) {
         console.warn('[Transcribe] Gemini Inline exception:', e.message);
         return NextResponse.json({ 
@@ -200,7 +227,15 @@ export async function POST(req: NextRequest) {
           ]);
           const rawText = result.text;
           const transcript = parseTranscript(rawText);
-          if (transcript) return NextResponse.json({ transcript, engine: 'gemini-file' });
+          if (transcript) {
+            const words = transcript.map((t: any) => ({
+              word: String(t.text || '').trim(),
+              startSec: Number(t.start) || 0,
+              endSec: Number(t.end) || Number(t.start) || 0,
+              accent: Boolean(t.accent),
+            })).filter((w: any) => w.word.length > 0);
+            return NextResponse.json({ transcript, words, engine: 'gemini-file' });
+          }
           
           return NextResponse.json({ 
             error: `[Gemini] Неверный формат ответа: ${rawText.slice(0, 150)}...` 

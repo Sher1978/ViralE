@@ -545,8 +545,13 @@ export async function POST(req: NextRequest) {
         let type = parts[3] || 'plan';
 
         // Fallback defaults if payload was simple
+        const { PLANS, normalizePlanId } = await import('@/lib/pricing');
         if (credits === 0) {
-          credits = payment.total_amount >= 2000 ? 6000 : payment.total_amount >= 1000 ? 2500 : 1000;
+          credits = payment.total_amount >= 10000
+            ? PLANS.agency.monthlyCredits
+            : payment.total_amount >= 3000
+              ? PLANS.pro.monthlyCredits
+              : PLANS.creator.monthlyCredits;
         }
 
         const { supabaseAdmin } = await import('@/lib/supabase');
@@ -612,7 +617,9 @@ export async function POST(req: NextRequest) {
           });
 
           // 3. Update subscription tier
-          const targetTier = (type === 'plan' || type === 'plans') ? itemId : (targetProfile.tier !== 'free' ? targetProfile.tier : 'pro');
+          const targetTier = (type === 'plan' || type === 'plans')
+            ? normalizePlanId(itemId)
+            : (targetProfile.tier && targetProfile.tier !== 'free' ? targetProfile.tier : 'creator');
           const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
           const { error: updateErr } = await supabaseAdmin

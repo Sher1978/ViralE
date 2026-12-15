@@ -23,6 +23,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { profileService, Profile } from '@/lib/services/profileService';
 import { supabase } from '@/lib/supabase';
 import { useRouter } from '@/navigation';
+import { PLANS, TOP_UP_PACKAGES, normalizePlanId } from '@/lib/pricing';
 
 export default function SubscriptionPage() {
   const t = useTranslations('profile');
@@ -262,70 +263,70 @@ export default function SubscriptionPage() {
 
   const PLANS_CONFIG = [
     {
-      id: 'starter',
-      name: 'Starter',
-      price: '$9.90',
-      stars: '500 Stars',
+      id: 'creator',
+      name: PLANS.creator.name,
+      price: `$${PLANS.creator.priceUsd}`,
+      stars: `${PLANS.creator.starsPrice} Stars`,
       icon: Zap,
       color: 'from-slate-400 to-slate-600',
       features: {
         ru: [
-          '1 000 кредитов /мес (= 20 готовых видео)',
-          'ИИ-генерация тем, хуков и сценариев',
-          'Телесуфлёр в HD + запись с камеры',
-          'Автомонтаж: Караоке-субтитры + свои или стоковые B-Roll'
+          `${PLANS.creator.monthlyCredits.toLocaleString()} кредитов /мес (~18–20 видео)`,
+          `${PLANS.creator.maxSkills} персональных скилла монтажа`,
+          '1080p Full HD без водяного знака + авто-паузы',
+          'Режимы: Видео, Только голос, OpenAI TTS'
         ],
         en: [
-          '1,000 credits /mo (= 20 full videos)',
-          'AI topic, hook & script generation',
-          'HD Teleprompter & camera recording',
-          'Auto-Montage: Karaoke Subtitles + custom or stock B-Roll'
+          `${PLANS.creator.monthlyCredits.toLocaleString()} credits /mo (~18–20 videos)`,
+          `${PLANS.creator.maxSkills} custom montage skills`,
+          '1080p Full HD no watermark + auto jump-cut',
+          'Video, Voice-Only & OpenAI TTS modes'
         ]
       },
       popular: false
     },
     {
       id: 'pro',
-      name: 'Pro',
-      price: '$19.90',
-      stars: '1000 Stars',
+      name: PLANS.pro.name,
+      price: `$${PLANS.pro.priceUsd}`,
+      stars: `${PLANS.pro.starsPrice} Stars`,
       icon: Sparkles,
       color: 'from-purple-500 to-indigo-600',
       features: {
         ru: [
-          '2 500 кредитов /мес (= 50 готовых видео)',
-          'Режим «Без камеры» (Faceless: ИИ-озвучка + стоки)',
-          'ИИ-Стратег Пилот и калибровка Цифровой ДНК',
-          '4K Ultra HD съёмка и приоритетный рендер'
+          `${PLANS.pro.monthlyCredits.toLocaleString()} кредитов /мес (~50 видео)`,
+          `${PLANS.pro.maxSkills} персональных скиллов + чат-доработка`,
+          'ElevenLabs + клонирование голоса + AI Flux B-Roll',
+          '1080p / 60fps + приоритетная очередь рендера'
         ],
         en: [
-          '2,500 credits /mo (= 50 full videos)',
-          'Faceless Mode (AI Voiceover + stock footage)',
-          'AI Strategist Pilot & Digital DNA calibration',
-          '4K Ultra HD recording & priority rendering'
+          `${PLANS.pro.monthlyCredits.toLocaleString()} credits /mo (~50 videos)`,
+          `${PLANS.pro.maxSkills} custom skills + chat refinement`,
+          'ElevenLabs + Voice Clone + AI Flux B-Roll',
+          '1080p / 60fps + priority render queue'
         ]
       },
       popular: true
     },
     {
-      id: 'scale',
-      name: 'Scale + AI Lab',
-      price: '$39.90',
-      stars: '2000 Stars',
+      id: 'agency',
+      name: PLANS.agency.name,
+      price: `$${PLANS.agency.priceUsd}`,
+      stars: `${PLANS.agency.starsPrice} Stars`,
       icon: Rocket,
       color: 'from-amber-400 to-orange-600',
       features: {
         ru: [
-          '6 000 кредитов /мес (= 120 готовых видео)',
-          '🧪 Полный доступ в AI Lab (Face Swap, Скетчи, Remotion)',
-          'Мультиформатная Фабрика и HeyGen Аватар (BYOK)',
-          'Поддержка своих API-ключей и приоритет 24/7'
+          `${PLANS.agency.monthlyCredits.toLocaleString()} кредитов /мес (~170 видео)`,
+          `${PLANS.agency.maxSkills} скиллов под разных клиентов`,
+          '4K / 60fps + AI-видео B-Roll + BYOK ключи',
+          'Кастомные HTML/GSAP-сцены (Уровень 2) + Batch'
         ],
         en: [
-          '6,000 credits /mo (= 120 full videos)',
-          '🧪 Full AI Lab Beta (Face Swap, Whiteboard, Remotion)',
-          'Multi-platform Factory & HeyGen Avatar (BYOK)',
-          'Custom API keys (BYOK) & 24/7 priority'
+          `${PLANS.agency.monthlyCredits.toLocaleString()} credits /mo (~170 videos)`,
+          `${PLANS.agency.maxSkills} client montage skills`,
+          '4K / 60fps + AI video B-Roll + BYOK keys',
+          'Custom HTML/GSAP scenes (Level 2) + Batch'
         ]
       },
       popular: false
@@ -396,22 +397,25 @@ export default function SubscriptionPage() {
             </div>
 
             <div className="flex flex-wrap justify-center gap-3">
-               <button 
-                  onClick={() => handleTopUpStars(0, 250)}
-                  disabled={!!updateLoading}
-                  className="px-5 py-3.5 rounded-2xl bg-white/5 border border-white/10 hover:border-purple-500/40 hover:bg-white/10 active:scale-95 transition-all text-[11px] font-black uppercase tracking-widest flex flex-col items-center"
-               >
-                  <span>{updateLoading === 'topup-0' ? '...' : '+250 CR (5 видео)'}</span>
-                  <span className="text-[9px] text-amber-400 font-bold">$4 · 200 ⭐</span>
-               </button>
-               <button 
-                  onClick={() => handleTopUpStars(1, 750)}
-                  disabled={!!updateLoading}
-                  className="px-6 py-3.5 rounded-2xl bg-purple-600 text-white shadow-xl shadow-purple-600/20 hover:bg-purple-500 active:scale-95 transition-all text-[11px] font-black uppercase tracking-widest flex flex-col items-center"
-               >
-                  <span className="flex items-center gap-1.5"><Plus size={13} strokeWidth={3} />{updateLoading === 'topup-1' ? '...' : '+750 CR (15 видео)'}</span>
-                  <span className="text-[9px] text-yellow-300 font-bold">$10 · 500 ⭐</span>
-               </button>
+               {TOP_UP_PACKAGES.slice(0, 2).map((pkg, idx) => (
+                 <button
+                   key={pkg.id}
+                   onClick={() => handleTopUpStars(idx, pkg.credits)}
+                   disabled={!!updateLoading}
+                   className={idx === 1
+                     ? "px-6 py-3.5 rounded-2xl bg-purple-600 text-white shadow-xl shadow-purple-600/20 hover:bg-purple-500 active:scale-95 transition-all text-[11px] font-black uppercase tracking-widest flex flex-col items-center"
+                     : "px-5 py-3.5 rounded-2xl bg-white/5 border border-white/10 hover:border-purple-500/40 hover:bg-white/10 active:scale-95 transition-all text-[11px] font-black uppercase tracking-widest flex flex-col items-center"
+                   }
+                 >
+                   <span className="flex items-center gap-1.5">
+                     {idx === 1 && <Plus size={13} strokeWidth={3} />}
+                     {updateLoading === `topup-${idx}` ? '...' : `+${pkg.credits} CR (~${pkg.approxVideos} видео)`}
+                   </span>
+                   <span className={idx === 1 ? "text-[9px] text-yellow-300 font-bold" : "text-[9px] text-amber-400 font-bold"}>
+                     ${pkg.priceUsd} · {pkg.starsPrice} ⭐
+                   </span>
+                 </button>
+               ))}
             </div>
          </div>
       </div>
@@ -419,7 +423,7 @@ export default function SubscriptionPage() {
       {/* Tiers Grid (Horizontal) */}
       <div className="grid grid-cols-1 gap-6">
         {PLANS_CONFIG.map((tier) => {
-          const isCurrent = profile?.tier === tier.id && profile?.subscription_status === 'active';
+          const isCurrent = normalizePlanId(profile?.tier) === tier.id && profile?.subscription_status === 'active';
           const Icon = tier.icon;
           
           return (

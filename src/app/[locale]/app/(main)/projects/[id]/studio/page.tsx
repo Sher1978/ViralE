@@ -50,6 +50,7 @@ const FusionPreview = dynamic(() => import('./_components/FusionPreview').then(m
 const HeyGenAvatarFlow = dynamic(() => import('@/components/studio/HeyGenAvatarFlow'), { ssr: false, loading: Spinner });
 const ScriptEditorView = dynamic(() => import('./_components/ScriptEditorView').then(m => m.ScriptEditorView), { ssr: false, loading: Spinner });
 const InstaGalleryView = dynamic(() => import('./_components/InstaGalleryView').then(m => m.InstaGalleryView), { ssr: false, loading: Spinner });
+const AutoMontageHub = dynamic(() => import('@/components/studio/AutoMontageHub').then(m => m.AutoMontageHub), { ssr: false, loading: Spinner });
 
 import { BottomNav } from '@/components/layout/BottomNav';
 import { StatusStepper } from '@/components/ui/StatusStepper';
@@ -70,7 +71,7 @@ export default function StudioPage() {
   const [manifest, setManifest] = useState<ProductionManifest | null>(null);
   const [selectedSegmentId, setSelectedSegmentId] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [activeTab, setActiveTab] = useState<'strategy' | 'teleprompter' | 'branch' | 'script_editor' | 'assembly' | 'knowledge' | 'assets' | 'concept' | 'post_record_branch' | 'timeline_lab' | 'fusion' | 'avatar_hub' | 'fusion_preview' | 'heygen_avatar' | 'insta_gallery'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'strategy' | 'teleprompter' | 'branch' | 'script_editor' | 'assembly' | 'auto_montage' | 'knowledge' | 'assets' | 'concept' | 'post_record_branch' | 'timeline_lab' | 'fusion' | 'avatar_hub' | 'fusion_preview' | 'heygen_avatar' | 'insta_gallery'>(initialTab);
   
   const handleTabChange = useCallback((tab: any) => {
     setActiveTab(tab);
@@ -1271,6 +1272,16 @@ export default function StudioPage() {
             {visitedTabs['knowledge'] && (
               <div className={activeTab === 'knowledge' ? 'h-full w-full' : 'hidden'}>
                 <KnowledgeLab profile={currentProfile!} onProfileUpdate={setCurrentProfile} />
+              </div>
+            )}
+
+            {visitedTabs['auto_montage'] && (
+              <div className={activeTab === 'auto_montage' ? 'h-full w-full overflow-y-auto' : 'hidden'}>
+                <AutoMontageHub
+                  projectId={projectId}
+                  defaultVideoUrl={manifest?.videoUrl || lastRecordingUrl || ''}
+                  defaultScriptText={(manifest?.segments || []).map((s: any) => s.scriptText || '').filter(Boolean).join(' ')}
+                />
               </div>
             )}
           </div>

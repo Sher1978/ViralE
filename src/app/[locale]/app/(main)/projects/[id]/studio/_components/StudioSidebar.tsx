@@ -11,7 +11,7 @@ import { PremiumLimitModal } from '@/components/ui/PremiumLimitModal';
 import { useAppData } from '@/components/providers/AppDataProvider';
 
 interface StudioSidebarProps {
-  activeTab: 'concept' | 'teleprompter' | 'assembly' | 'knowledge' | 'assets' | 'branch' | 'script_editor';
+  activeTab: 'concept' | 'teleprompter' | 'assembly' | 'auto_montage' | 'knowledge' | 'assets' | 'branch' | 'script_editor';
   setActiveTab: (tab: any) => void;
   cameraStream: MediaStream | null;
   isRecordingVideo: boolean;
@@ -115,6 +115,7 @@ export const StudioSidebar = React.memo(({
               { id: 'script_editor', icon: Brain, label: '1. Тема и Сценарий', desc: 'Смыслы и текст ролика' },
               { id: 'teleprompter', icon: Video, label: '2. Телесуфлёр', desc: 'Запись с камеры' },
               { id: 'assembly', icon: Scissors, label: '3. Автомонтаж', desc: 'Субтитры CC и B-Roll' },
+              { id: 'auto_montage', icon: Type, label: '3.5 AI Скилл-Монтаж', desc: 'HyperFrames + Ваши скиллы' },
               ...(isLab ? [
                 { id: 'branch', icon: Monitor, label: '🧪 AI Lab (Beta)', desc: 'Face Swap, Аватары, Карусели' },
                 { id: 'assets', icon: Download, label: '4. Дистрибуция 🧪', desc: 'Посты и Обложки' },

@@ -8,20 +8,24 @@ export const ai = new GoogleGenAI({ apiKey });
 // [REVERSIBLE OVERRIDE] Set to true to route all Gemini calls to Groq
 const IS_GROQ_OVERRIDE = process.env.OVERRIDE_GEMINI_WITH_GROQ === 'true';
 
+export const DEFAULT_FAST_MODEL = "gemini-3-flash-preview";
+export const DEFAULT_PRO_MODEL = "gemini-4-hydrogen";
+
 export const DEPRECATED_MODEL_MAP: Record<string, string> = {
-  'gemini-1.5-flash': 'gemini-3.5-flash',
-  'gemini-1.5-flash-latest': 'gemini-3.5-flash',
-  'gemini-1.5-pro': 'gemini-3.1-pro-preview',
-  'gemini-1.5-pro-latest': 'gemini-3.1-pro-preview',
-  'gemini-2.0-flash': 'gemini-3.5-flash',
-  'gemini-2.0-flash-exp': 'gemini-3.5-flash',
-  'gemini-2.5-flash': 'gemini-3.5-flash',
+  'gemini-1.5-flash': DEFAULT_FAST_MODEL,
+  'gemini-1.5-flash-latest': DEFAULT_FAST_MODEL,
+  'gemini-1.5-pro': DEFAULT_PRO_MODEL,
+  'gemini-1.5-pro-latest': DEFAULT_PRO_MODEL,
+  'gemini-2.0-flash': DEFAULT_FAST_MODEL,
+  'gemini-2.0-flash-exp': DEFAULT_FAST_MODEL,
+  'gemini-2.5-flash': DEFAULT_FAST_MODEL,
   'gemini-2.5-flash-lite': 'gemini-3.1-flash-lite',
-  'gemini-2.5-pro': 'gemini-3.1-pro-preview',
+  'gemini-2.5-pro': DEFAULT_PRO_MODEL,
+  'gemini-4-argon': DEFAULT_PRO_MODEL,
 };
 
 export function normalizeModelName(rawName?: string): string {
-  if (!rawName || typeof rawName !== 'string') return 'gemini-3.5-flash';
+  if (!rawName || typeof rawName !== 'string') return DEFAULT_FAST_MODEL;
   let name = rawName.trim();
   if (name.startsWith('models/')) {
     name = name.replace(/^models\//i, '');
@@ -33,12 +37,47 @@ export function normalizeModelName(rawName?: string): string {
   return DEPRECATED_MODEL_MAP[lower] || name;
 }
 
-// ✅ OFFICIAL GOOGLE GEMINI GENERATIONS (Gemini 3.5 Flash / 3.8 Flash & 3.1 Pro Preview)
-export const FAST_MODEL = normalizeModelName(process.env.GEMINI_MODEL || "gemini-3.5-flash");
-export const PRO_MODEL = normalizeModelName(process.env.GEMINI_MODEL_PRO || "gemini-3.1-pro-preview");
+// Default model tiers verified active against the Gemini API key
+export const FAST_MODEL = normalizeModelName(process.env.GEMINI_MODEL || DEFAULT_FAST_MODEL);
+export const PRO_MODEL = normalizeModelName(process.env.GEMINI_MODEL_PRO || DEFAULT_PRO_MODEL);
 
 /**
- * Standard unary text generation using modern @google/genai SDK
+ * Returns the ordered list of Gemini candidate models for a given tier,
+ * prioritizing verified low-latency models with active quota.
+ */
+export function getCandidateModels(tier: 'fast' | 'pro' = 'fast', primaryModel?: string): string[] {
+  const baseModelName = normalizeModelName(primaryModel || (tier === 'fast' ? FAST_MODEL : PRO_MODEL));
+  const rawCandidates = tier === 'pro'
+    ? [
+        baseModelName,
+        DEFAULT_PRO_MODEL,
+        DEFAULT_FAST_MODEL,
+        'gemini-3.1-flash-lite',
+        'gemini-3.5-flash-lite',
+      ]
+    : [
+        baseModelName,
+        DEFAULT_FAST_MODEL,
+        'gemini-3.1-flash-lite',
+        DEFAULT_PRO_MODEL,
+        'gemini-3.5-flash-lite',
+        'gemini-3.1-flash-lite-preview',
+      ];
+  return Array.from(new Set(rawCandidates.map(normalizeModelName)));
+}
+
+function isRetryableOverload(err: any): boolean {
+  const msg = String(err?.message || err || '');
+  return err?.status === 503 || msg.includes('503') || msg.includes('HIGH DEMAND') || msg.includes('high demand') || msg.includes('UNAVAILABLE');
+}
+
+function isInvalidApiKeyError(err: any): boolean {
+  const msg = String(err?.message || err || '');
+  return msg.includes('API_KEY_INVALID') || msg.includes('key is invalid');
+}
+
+/**
+ * Standard unary text generation using modern @google/genai SDK with model fallback
  */
 export async function generateText(
   prompt: string,
@@ -47,30 +86,49 @@ export async function generateText(
     systemInstruction?: string;
     temperature?: number;
     apiKey?: string;
+    tier?: 'fast' | 'pro';
   }
 ): Promise<string> {
   const options = typeof optionsOrKey === 'string' ? { apiKey: optionsOrKey } : optionsOrKey;
-  try {
-    const client = options?.apiKey ? new GoogleGenAI({ apiKey: options.apiKey }) : ai;
-    const modelName = normalizeModelName(options?.model || FAST_MODEL);
+  const client = options?.apiKey ? new GoogleGenAI({ apiKey: options.apiKey }) : ai;
+  const candidates = getCandidateModels(options?.tier || 'fast', options?.model);
+  let lastError: any = null;
 
-    const response = await client.models.generateContent({
-      model: modelName,
-      contents: prompt,
-      config: {
-        systemInstruction: options?.systemInstruction,
-        temperature: options?.temperature ?? 0.7,
-      },
-    });
-    return response.text || "";
-  } catch (error: any) {
-    console.error("[Gemini API] Error in generateText:", error?.message || error);
-    throw error;
+  for (const modelName of candidates) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const response = await client.models.generateContent({
+          model: modelName,
+          contents: prompt,
+          config: {
+            systemInstruction: options?.systemInstruction,
+            temperature: options?.temperature ?? 0.7,
+          },
+        });
+        return response.text || "";
+      } catch (error: any) {
+        lastError = error;
+        if (isInvalidApiKeyError(error)) {
+          console.error("[Gemini API] Error in generateText:", error?.message || error);
+          throw error;
+        }
+        if (isRetryableOverload(error) && attempt === 0) {
+          console.warn(`[Gemini API] 503 overload on ${modelName} in generateText, retrying...`);
+          await new Promise((r) => setTimeout(r, 1500));
+          continue;
+        }
+        console.warn(`[Gemini API] Model ${modelName} failed in generateText: ${error?.message || error}. Trying next candidate...`);
+        break;
+      }
+    }
   }
+
+  console.error("[Gemini API] Error in generateText:", lastError?.message || lastError);
+  throw lastError || new Error("Gemini generateText failed on all candidate models");
 }
 
 /**
- * Streaming response generator for chat / long answers using @google/genai
+ * Streaming response generator for chat / long answers using @google/genai with model fallback
  */
 export async function* generateTextStream(
   prompt: string,
@@ -79,34 +137,46 @@ export async function* generateTextStream(
     systemInstruction?: string;
     temperature?: number;
     apiKey?: string;
+    tier?: 'fast' | 'pro';
   }
 ): AsyncGenerator<string, void, unknown> {
-  try {
-    const client = options?.apiKey ? new GoogleGenAI({ apiKey: options.apiKey }) : ai;
-    const modelName = normalizeModelName(options?.model || FAST_MODEL);
+  const client = options?.apiKey ? new GoogleGenAI({ apiKey: options.apiKey }) : ai;
+  const candidates = getCandidateModels(options?.tier || 'fast', options?.model);
+  let lastError: any = null;
 
-    const responseStream = await client.models.generateContentStream({
-      model: modelName,
-      contents: prompt,
-      config: {
-        systemInstruction: options?.systemInstruction,
-        temperature: options?.temperature ?? 0.7,
-      },
-    });
+  for (const modelName of candidates) {
+    try {
+      const responseStream = await client.models.generateContentStream({
+        model: modelName,
+        contents: prompt,
+        config: {
+          systemInstruction: options?.systemInstruction,
+          temperature: options?.temperature ?? 0.7,
+        },
+      });
 
-    for await (const chunk of responseStream) {
-      if (chunk.text) {
-        yield chunk.text;
+      for await (const chunk of responseStream) {
+        if (chunk.text) {
+          yield chunk.text;
+        }
       }
+      return;
+    } catch (error: any) {
+      lastError = error;
+      if (isInvalidApiKeyError(error)) {
+        console.error("[Gemini API] Error in generateTextStream:", error?.message || error);
+        throw error;
+      }
+      console.warn(`[Gemini API] Model ${modelName} failed in generateTextStream: ${error?.message || error}. Trying next candidate...`);
     }
-  } catch (error: any) {
-    console.error("[Gemini API] Error in generateTextStream:", error?.message || error);
-    throw error;
   }
+
+  console.error("[Gemini API] Error in generateTextStream:", lastError?.message || lastError);
+  throw lastError || new Error("Gemini generateTextStream failed on all candidate models");
 }
 
 /**
- * Enforced Structured Output (JSON Schema) generation
+ * Enforced Structured Output (JSON Schema) generation with model fallback
  */
 export async function generateStructuredJson<T = any>(
   prompt: string,
@@ -116,33 +186,52 @@ export async function generateStructuredJson<T = any>(
     responseSchema?: Record<string, any>;
     temperature?: number;
     apiKey?: string;
+    tier?: 'fast' | 'pro';
   }
 ): Promise<T> {
-  try {
-    const client = options?.apiKey ? new GoogleGenAI({ apiKey: options.apiKey }) : ai;
-    const modelName = normalizeModelName(options?.model || FAST_MODEL);
+  const client = options?.apiKey ? new GoogleGenAI({ apiKey: options.apiKey }) : ai;
+  const candidates = getCandidateModels(options?.tier || 'fast', options?.model);
+  let lastError: any = null;
 
-    const response = await client.models.generateContent({
-      model: modelName,
-      contents: prompt,
-      config: {
-        systemInstruction: options?.systemInstruction,
-        temperature: options?.temperature ?? 0.7,
-        responseMimeType: "application/json",
-        ...(options?.responseSchema ? { responseSchema: options.responseSchema } : {}),
-      },
-    });
+  for (const modelName of candidates) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const response = await client.models.generateContent({
+          model: modelName,
+          contents: prompt,
+          config: {
+            systemInstruction: options?.systemInstruction,
+            temperature: options?.temperature ?? 0.7,
+            responseMimeType: "application/json",
+            ...(options?.responseSchema ? { responseSchema: options.responseSchema } : {}),
+          },
+        });
 
-    const text = response.text || "";
-    const parsed = safeJsonParse<T>(text);
-    if (!parsed) {
-      throw new Error(`Failed to parse structured JSON response. Raw snippet: "${text.slice(0, 200)}"`);
+        const text = response.text || "";
+        const parsed = safeJsonParse<T>(text);
+        if (!parsed) {
+          throw new Error(`Failed to parse structured JSON response. Raw snippet: "${text.slice(0, 200)}"`);
+        }
+        return parsed;
+      } catch (error: any) {
+        lastError = error;
+        if (isInvalidApiKeyError(error)) {
+          console.error("[Gemini API] Error in generateStructuredJson:", error?.message || error);
+          throw error;
+        }
+        if (isRetryableOverload(error) && attempt === 0) {
+          console.warn(`[Gemini API] 503 overload on ${modelName} in generateStructuredJson, retrying...`);
+          await new Promise((r) => setTimeout(r, 1500));
+          continue;
+        }
+        console.warn(`[Gemini API] Model ${modelName} failed in generateStructuredJson: ${error?.message || error}. Trying next candidate...`);
+        break;
+      }
     }
-    return parsed;
-  } catch (error: any) {
-    console.error("[Gemini API] Error in generateStructuredJson:", error?.message || error);
-    throw error;
   }
+
+  console.error("[Gemini API] Error in generateStructuredJson:", lastError?.message || lastError);
+  throw lastError || new Error("Gemini generateStructuredJson failed on all candidate models");
 }
 
 export function getModel(
@@ -266,23 +355,8 @@ export function getModel(
     } as any;
   }
 
-  const baseModelName = normalizeModelName(tier === 'fast' ? FAST_MODEL : PRO_MODEL);
   const client = customApiKey ? new GoogleGenAI({ apiKey: customApiKey }) : ai;
-  
-  const rawCandidates = tier === 'pro' ? [
-    baseModelName,
-    "gemini-3.1-pro-preview",
-    "gemini-3.5-flash",
-    "gemini-3.8-flash",
-    "gemini-3.1-flash-lite"
-  ] : [
-    baseModelName,
-    "gemini-3.5-flash",
-    "gemini-3.8-flash",
-    "gemini-3.1-flash-lite",
-    "gemini-3-flash-preview"
-  ];
-  const fallbackModels = Array.from(new Set(rawCandidates.map(normalizeModelName)));
+  const fallbackModels = getCandidateModels(tier);
 
   return {
     generateContent: async (prompt: any, config?: any) => {

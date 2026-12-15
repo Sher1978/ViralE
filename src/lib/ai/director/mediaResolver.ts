@@ -1,0 +1,159 @@
+import { fal } from '@fal-ai/client';
+import { pexelsService } from '@/lib/services/pexelsService';
+import { storageService } from '@/lib/services/storageService';
+import type { SkillBrandAsset, SkillDesignTokens } from '@/lib/types/montageSkill';
+import type { BRollClip, BRollKenBurns, BRollLayout, BRollSource, TransitionType } from '@/lib/types/viraliTimeline';
+
+export interface RawBRollRequest {
+  id: string;
+  startSec: number;
+  endSec: number;
+  source: 'brand_asset' | 'pexels_search' | 'flux_generate' | 'ai_video';
+  queryOrPrompt: string;
+  assetId?: string;
+  layout?: BRollLayout;
+  kenBurns?: BRollKenBurns;
+  transitionIn?: TransitionType;
+}
+
+async function generateFluxPortraitImage(
+  prompt: string,
+  designTokens?: SkillDesignTokens
+): Promise<string | null> {
+  const falKey = process.env.FAL_KEY;
+  if (!falKey) return null;
+
+  const accent = designTokens?.palette?.accentPrimary || '#38BDF8';
+  const mood = designTokens?.themeMode === 'light' ? 'clean bright Apple minimal' : 'cinematic dark moody studio lighting';
+  const styledPrompt = `${prompt}, vertical 9:16 composition, ${mood}, subtle accent color ${accent}, ultra sharp photography, no text, no watermark`;
+
+  try {
+    const result: any = await fal.subscribe('fal-ai/flux/schnell', {
+      input: {
+        prompt: styledPrompt,
+        image_size: 'portrait_16_9',
+        num_inference_steps: 4,
+      },
+    });
+
+    const tempUrl = result?.data?.images?.[0]?.url || result?.images?.[0]?.url;
+    if (!tempUrl) return null;
+
+    // Persist to R2 so URL never expires
+    const res = await fetch(tempUrl);
+    if (!res.ok) return tempUrl;
+    const blob = await res.blob();
+    const stored = await storageService.uploadFileDirect(blob, `broll/flux_${Date.now()}.webp`, 'media');
+    return stored || tempUrl;
+  } catch (err) {
+    console.warn('[MediaResolver] Flux generation failed, falling back to Pexels:', err);
+    return null;
+  }
+}
+
+async function searchPexelsPortrait(query: string): Promise<{ url: string; mediaType: 'video' | 'image' } | null> {
+  const videos = await pexelsService.searchVideos(query, 5);
+  if (videos.length > 0) {
+    const best = videos[0];
+    const hdFile =
+      best.video_files?.find((f) => f.quality === 'hd' && f.height >= f.width) ||
+      best.video_files?.find((f) => f.quality === 'hd') ||
+      best.video_files?.[0];
+    if (hdFile?.link) {
+      return { url: hdFile.link, mediaType: 'video' };
+    }
+    if (best.image) {
+      return { url: best.image, mediaType: 'image' };
+    }
+  }
+  return null;
+}
+
+/**
+ * Resolves raw B-Roll directives from the AI Director into concrete media URLs
+ * in parallel using brand assets, Pexels stocks, or Flux AI images.
+ */
+export async function resolveBRollRequests(
+  requests: RawBRollRequest[],
+  options: {
+    brandAssets: SkillBrandAsset[];
+    designTokens?: SkillDesignTokens;
+    allowAiImages: boolean;
+    allowAiVideo: boolean;
+  }
+): Promise<BRollClip[]> {
+  if (!requests || requests.length === 0) return [];
+
+  const results = await Promise.allSettled(
+    requests.map(async (req): Promise<BRollClip | null> => {
+      // 1. User Brand Asset priority
+      if (req.source === 'brand_asset' || req.assetId) {
+        const matched =
+          options.brandAssets.find((a) => a.id === req.assetId) ||
+          options.brandAssets.find((a) =>
+            (a.tags || []).some((t) => req.queryOrPrompt.toLowerCase().includes(t.toLowerCase()))
+          ) ||
+          options.brandAssets[0];
+
+        if (matched) {
+          return {
+            id: req.id,
+            startSec: req.startSec,
+            endSec: req.endSec,
+            mediaType: matched.asset_type === 'video' ? 'video' : matched.public_url.endsWith('.gif') ? 'gif' : 'image',
+            url: matched.public_url,
+            source: 'brand_asset',
+            assetId: matched.id,
+            queryOrPrompt: req.queryOrPrompt,
+            kenBurns: req.kenBurns || 'zoom_in',
+            layout: req.layout || 'full_screen',
+            transitionIn: req.transitionIn || 'fade',
+          };
+        }
+      }
+
+      // 2. Flux AI Image
+      if (req.source === 'flux_generate' && options.allowAiImages) {
+        const imgUrl = await generateFluxPortraitImage(req.queryOrPrompt, options.designTokens);
+        if (imgUrl) {
+          return {
+            id: req.id,
+            startSec: req.startSec,
+            endSec: req.endSec,
+            mediaType: 'image',
+            url: imgUrl,
+            source: 'flux_ai',
+            queryOrPrompt: req.queryOrPrompt,
+            kenBurns: req.kenBurns || 'zoom_in',
+            layout: req.layout || 'full_screen',
+            transitionIn: req.transitionIn || 'fade',
+          };
+        }
+      }
+
+      // 3. Pexels Stock Search (also fallback for Flux if unavailable/disallowed)
+      const pexels = await searchPexelsPortrait(req.queryOrPrompt || 'modern business technology');
+      if (pexels) {
+        const resolvedSource: BRollSource = req.source === 'ai_video' && options.allowAiVideo ? 'ai_video' : 'pexels';
+        return {
+          id: req.id,
+          startSec: req.startSec,
+          endSec: req.endSec,
+          mediaType: pexels.mediaType,
+          url: pexels.url,
+          source: resolvedSource,
+          queryOrPrompt: req.queryOrPrompt,
+          kenBurns: pexels.mediaType === 'image' ? (req.kenBurns || 'zoom_in') : 'none',
+          layout: req.layout || 'full_screen',
+          transitionIn: req.transitionIn || 'fade',
+        };
+      }
+
+      return null;
+    })
+  );
+
+  return results
+    .filter((r): r is PromiseFulfilledResult<BRollClip | null> => r.status === 'fulfilled' && r.value !== null)
+    .map((r) => r.value!);
+}

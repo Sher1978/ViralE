@@ -1,21 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/auth';
 import { notifyPaymentAttempt } from '@/lib/telegram';
+import { PLANS, TOP_UP_PACKAGES, normalizePlanId } from '@/lib/pricing';
 
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-
-// Local pricing/package configuration mapped to Telegram Stars (XTR)
-const TOP_UP_OPTIONS = [
-  { credits: 250, stars: 200, titleEn: 'Refill: 250 Credits (5 Videos)', titleRu: 'Пополнение: 250 Кредитов (5 Видео)', descEn: 'Purchase 250 credits (= 5 full videos with subtitles & B-Roll)', descRu: 'Покупка 250 кредитов (= 5 готовых видео со сценарием, субтитрами и B-Roll)' },
-  { credits: 750, stars: 500, titleEn: 'Refill: 750 Credits (15 Videos)', titleRu: 'Пополнение: 750 Кредитов (15 Видео)', descEn: 'Purchase 750 credits (= 15 full videos with subtitles & B-Roll)', descRu: 'Покупка 750 кредитов (= 15 готовых видео со сценарием, субтитрами и B-Roll)' },
-  { credits: 2000, stars: 1200, titleEn: 'Refill: 2000 Credits (40 Videos)', titleRu: 'Пополнение: 2000 Кредитов (40 Видео)', descEn: 'Purchase 2000 credits (= 40 full videos with subtitles & B-Roll)', descRu: 'Покупка 2000 кредитов (= 40 готовых видео со сценарием, субтитрами и B-Roll)' },
-];
-
-const PLANS = {
-  starter: { credits: 1000, stars: 500, titleEn: 'Starter Subscription (20 Videos)', titleRu: 'Подписка Starter (20 Видео)', descEn: 'Activate Starter Plan (1,000 monthly credits = 20 full videos)', descRu: 'Активация тарифа Starter (1 000 кредитов в месяц = 20 готовых видео)' },
-  pro: { credits: 2500, stars: 1000, titleEn: 'Pro Subscription (50 Videos)', titleRu: 'Подписка Pro (50 Видео)', descEn: 'Activate Pro Plan (2,500 monthly credits = 50 full videos)', descRu: 'Активация тарифа Pro (2 500 кредитов в месяц = 50 готовых видео)' },
-  scale: { credits: 6000, stars: 2000, titleEn: 'Scale + AI Lab Subscription (120 Videos)', titleRu: 'Подписка Scale + AI Lab (120 Видео)', descEn: 'Activate Scale + AI Lab Plan (6,000 monthly credits = 120 full videos + Beta Lab)', descRu: 'Активация тарифа Scale + AI Lab (6 000 кредитов = 120 видео + доступ в AI Lab)' },
-};
 
 export async function POST(req: Request) {
   if (!TELEGRAM_BOT_TOKEN) {
@@ -37,29 +25,41 @@ export async function POST(req: Request) {
 
     if (type === 'topup') {
       const idx = parseInt(itemId, 10);
-      const pkg = TOP_UP_OPTIONS[idx];
+      const pkg = Number.isInteger(idx)
+        ? TOP_UP_PACKAGES[idx]
+        : TOP_UP_PACKAGES.find((p) => p.id === itemId);
       if (!pkg) {
         return NextResponse.json({ error: 'Invalid top-up package index' }, { status: 400 });
       }
-      title = isRu ? pkg.titleRu : pkg.titleEn;
-      description = isRu ? pkg.descRu : pkg.descEn;
+      itemId = pkg.id;
+      title = isRu
+        ? `Пополнение: +${pkg.credits} Кредитов (~${pkg.approxVideos} видео)`
+        : `Refill: +${pkg.credits} Credits (~${pkg.approxVideos} videos)`;
+      description = isRu
+        ? `Покупка ${pkg.credits} кредитов (не сгорают, подходят для авто-монтажа и генерации скиллов)`
+        : `Purchase ${pkg.credits} credits (never expire, valid for auto-editing & custom skills)`;
       credits = pkg.credits;
-      starsCount = pkg.stars;
+      starsCount = pkg.starsPrice;
     } else if (type === 'plans' || type === 'plan') {
-      const plan = PLANS[itemId as keyof typeof PLANS];
-      if (!plan) {
+      const normalized = normalizePlanId(itemId);
+      const plan = PLANS[normalized];
+      if (!plan || plan.id === 'free') {
         return NextResponse.json({ error: 'Invalid plan ID' }, { status: 400 });
       }
-      title = isRu ? plan.titleRu : plan.titleEn;
-      description = isRu ? plan.descRu : plan.descEn;
-      credits = plan.credits;
-      starsCount = plan.stars;
+      itemId = plan.id;
+      title = isRu
+        ? `Подписка ${plan.name} (${plan.monthlyCredits} CR)`
+        : `${plan.name} Subscription (${plan.monthlyCredits} CR)`;
+      description = isRu
+        ? `Активация тарифа ${plan.name}: ${plan.monthlyCredits} кредитов/мес и до ${plan.maxSkills} персональных скиллов`
+        : `Activate ${plan.name} plan: ${plan.monthlyCredits} credits/mo and up to ${plan.maxSkills} custom montage skills`;
+      credits = plan.monthlyCredits;
+      starsCount = plan.starsPrice;
     } else {
       return NextResponse.json({ error: 'Invalid checkout type' }, { status: 400 });
     }
 
-    // Format: userId:creditsAmount:packageOrPlanId:checkoutType
-    // Must be under 128 bytes (UUID + credits + id + type is ~65 chars)
+    // Format: userId:creditsAmount:packageOrPlanId:checkoutType (under 128 bytes)
     const payload = `${userId}:${credits}:${itemId}:${type}`;
 
     console.log(`[Telegram Stars] Generating invoice link for User: ${userId}, Amount: ${starsCount} XTR, Payload: ${payload}`);
