@@ -261,7 +261,7 @@ export function compileTimelineToHyperframesHtml(
   </style>
 </head>
 <body data-mode="${mode}" data-duration="${timeline.durationSec.toFixed(3)}" data-fps="${timeline.fps}">
-  <div id="stage-root">
+  <div id="stage-root" data-composition-id="root" data-width="1080" data-height="1920" data-fps="${timeline.fps}" data-duration="${timeline.durationSec.toFixed(3)}">
     <div id="bg-pattern"></div>
     <div id="speaker-layer">
       ${masterVideoTag}
@@ -312,6 +312,8 @@ export function compileTimelineToHyperframesHtml(
 
       // Build deterministic GSAP master timeline
       const masterTl = gsap.timeline({ paused: true });
+      window.__timelines = window.__timelines || {};
+      window.__timelines["root"] = masterTl;
       const easeName = cfg.gsapEase || 'back.out(1.7)';
 
       // 1. Camera cuts on speaker layer

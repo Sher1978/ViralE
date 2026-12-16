@@ -11,6 +11,8 @@ describe('HyperFrames Compiler', () => {
     const html = compileTimelineToHyperframesHtml(demo, { mode: 'render' });
 
     expect(html).toContain('<!DOCTYPE html>');
+    expect(html).toContain('data-composition-id="root"');
+    expect(html).toContain('window.__timelines["root"]');
     expect(html).toContain('width: 1080px');
     expect(html).toContain('height: 1920px');
     expect(html).toContain('gsap.min.js');

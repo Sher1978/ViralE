@@ -76,7 +76,7 @@ function runHyperframesRender(htmlPath: string, outPath: string, fps: number, on
   return new Promise((resolve, reject) => {
     const proc = spawn(
       'npx',
-      ['hyperframes', 'render', htmlPath, '--output', outPath, '--width', '1080', '--height', '1920', '--fps', String(fps)],
+      ['hyperframes', 'render', htmlPath, '-o', outPath, '-f', String(fps), '-w', '1', '--no-browser-gpu'],
       { cwd: path.dirname(htmlPath), stdio: ['ignore', 'pipe', 'pipe'] }
     );
     let stderr = '';
