@@ -190,15 +190,26 @@ export default function ProjectsPage() {
           </p>
         </div>
  
-        <div 
-          onClick={() => setShowProjectsOverlay(true)}
-          className="w-12 h-12 relative cursor-pointer group"
-        >
-           <div className="absolute top-0 right-0 w-full h-full overflow-hidden">
-              <div className="absolute top-0 right-0 w-[140%] h-[40%] bg-amber-500 border-b border-amber-400 origin-top-right rotate-45 translate-x-1/2 -translate-y-1/2 group-hover:bg-amber-400 transition-all flex items-center justify-center shadow-[0_0_20px_rgba(245,158,11,0.4)]">
-                  <Hourglass className="w-5 h-5 text-black group-hover:scale-110 rotate-[-45deg] transition-all translate-x-[-8px] translate-y-[8px]" />
-              </div>
-           </div>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => router.push('/app/skills')}
+            className="px-3.5 py-2 rounded-2xl bg-purple-600/20 border border-purple-500/40 text-purple-200 text-[10px] font-black uppercase tracking-wider hover:bg-purple-600/35 active:scale-95 transition-all flex items-center gap-1.5"
+          >
+            <Sparkles size={13} className="text-purple-400" />
+            <span>{locale === 'ru' ? 'AI Скиллы' : 'AI Skills'}</span>
+          </button>
+
+          <div 
+            onClick={() => setShowProjectsOverlay(true)}
+            className="w-12 h-12 relative cursor-pointer group"
+          >
+            <div className="absolute top-0 right-0 w-full h-full overflow-hidden">
+                <div className="absolute top-0 right-0 w-[140%] h-[40%] bg-amber-500 border-b border-amber-400 origin-top-right rotate-45 translate-x-1/2 -translate-y-1/2 group-hover:bg-amber-400 transition-all flex items-center justify-center shadow-[0_0_20px_rgba(245,158,11,0.4)]">
+                    <Hourglass className="w-5 h-5 text-black group-hover:scale-110 rotate-[-45deg] transition-all translate-x-[-8px] translate-y-[8px]" />
+                </div>
+             </div>
+          </div>
         </div>
       </header>
  

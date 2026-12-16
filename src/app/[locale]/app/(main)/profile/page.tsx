@@ -615,6 +615,7 @@ export default function ProfilePage() {
     {
       title: t('sectionProfile'),
       items: [
+        { icon: Sparkles, label: locale === 'ru' ? '✨ Мои AI Скиллы монтажа' : '✨ My AI Montage Skills', sub: locale === 'ru' ? 'Загрузка YouTube/скринов, Grill Me и память стиля' : 'Upload YouTube/screenshots, Grill Me & style memory', href: '/app/skills', accent: '#A855F7' },
         { icon: Fingerprint, label: t('dnaLabel'), sub: t('dnaSub'), href: `/app/profile/dna`, accent: '#D4AF37' },
         { 
           icon: Key, 

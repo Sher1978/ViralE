@@ -731,13 +731,35 @@ export default function StudioPage() {
 
         <main className="flex-1 relative flex flex-col min-w-0 overflow-hidden bg-[#050508]">
           {/* Top Flow Indicator Bar */}
-          <div className="px-4 pt-2.5 pb-1 bg-[#050508]/80 border-b border-white/5 backdrop-blur-sm z-30">
-            <StatusStepper currentStep={
-              activeTab === 'assembly' || activeTab === 'fusion' ? 'render' :
-              activeTab === 'teleprompter' || activeTab === 'timeline_lab' || activeTab === 'avatar_hub' ? 'storyboard' :
-              activeTab === 'script_editor' || activeTab === 'strategy' ? 'script' :
-              activeTab === 'insta_gallery' ? 'done' : 'storyboard'
-            } />
+          <div className="px-4 pt-2.5 pb-1.5 bg-[#050508]/80 border-b border-white/5 backdrop-blur-sm z-30 flex items-center justify-between gap-2">
+            <div className="flex-1 min-w-0">
+              <StatusStepper currentStep={
+                activeTab === 'assembly' || activeTab === 'auto_montage' || activeTab === 'fusion' ? 'render' :
+                activeTab === 'teleprompter' || activeTab === 'timeline_lab' || activeTab === 'avatar_hub' ? 'storyboard' :
+                activeTab === 'script_editor' || activeTab === 'strategy' ? 'script' :
+                activeTab === 'insta_gallery' ? 'done' : 'storyboard'
+              } />
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleTabChange(activeTab === 'auto_montage' ? 'assembly' : 'auto_montage')}
+                className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider border transition-all ${
+                  activeTab === 'auto_montage'
+                    ? 'bg-purple-600 border-purple-400 text-white shadow-lg'
+                    : 'bg-purple-500/15 border-purple-500/30 text-purple-200 hover:bg-purple-500/25'
+                }`}
+              >
+                {activeTab === 'auto_montage' ? '← Студия' : '✨ Скилл-Монтаж'}
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push('/app/skills')}
+                className="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-bold text-white/75"
+              >
+                Скиллы
+              </button>
+            </div>
           </div>
           {/* Persistence Status Indicator */}
           <AnimatePresence>
