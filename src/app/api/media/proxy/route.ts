@@ -10,6 +10,11 @@ function getNormalizedContentType(url: string, upstreamType: string | null): str
   if (cleanUrl.endsWith('.wav')) return 'audio/wav';
   if (cleanUrl.endsWith('.m4a')) return 'audio/mp4';
   if (cleanUrl.endsWith('.ogg')) return 'audio/ogg';
+  if (cleanUrl.endsWith('.png')) return 'image/png';
+  if (cleanUrl.endsWith('.jpg') || cleanUrl.endsWith('.jpeg')) return 'image/jpeg';
+  if (cleanUrl.endsWith('.webp')) return 'image/webp';
+  if (cleanUrl.endsWith('.gif')) return 'image/gif';
+  if (cleanUrl.endsWith('.svg')) return 'image/svg+xml';
 
   if (upstreamType && !upstreamType.includes('octet-stream')) {
     return upstreamType;
@@ -63,6 +68,7 @@ export async function HEAD(req: NextRequest) {
     const resHeaders = new Headers();
     resHeaders.set('Content-Type', contentType);
     resHeaders.set('Access-Control-Allow-Origin', '*');
+    resHeaders.set('Cross-Origin-Resource-Policy', 'cross-origin');
     resHeaders.set('Accept-Ranges', 'bytes');
     resHeaders.set('Cache-Control', 'public, max-age=86400, s-maxage=86400');
     if (contentLength) resHeaders.set('Content-Length', contentLength);
@@ -122,6 +128,7 @@ export async function GET(req: NextRequest) {
     const resHeaders = new Headers();
     resHeaders.set('Content-Type', contentType);
     resHeaders.set('Access-Control-Allow-Origin', '*');
+    resHeaders.set('Cross-Origin-Resource-Policy', 'cross-origin');
     resHeaders.set('Cache-Control', 'public, max-age=86400, s-maxage=86400');
     resHeaders.set('Accept-Ranges', 'bytes');
     if (contentLength) resHeaders.set('Content-Length', contentLength);

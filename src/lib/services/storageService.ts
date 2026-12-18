@@ -31,31 +31,40 @@ export const storageService = {
       const r2 = getR2Client();
       const r2PublicDomain = process.env.R2_PUBLIC_DOMAIN || process.env.NEXT_PUBLIC_R2_PUBLIC_DOMAIN;
 
+      const isServer = typeof window === 'undefined';
+      const contentType = file.type || 'application/octet-stream';
+      const buffer = isServer ? Buffer.from(await file.arrayBuffer()) : null;
+
       // 1. Try Cloudflare R2 Upload if configured
       if (r2 && r2PublicDomain) {
-        const bucketName = process.env.R2_BUCKET_NAME || 'virale';
-        const arrayBuffer = await file.arrayBuffer();
-        const buffer = Buffer.from(arrayBuffer);
+        try {
+          const bucketName = process.env.R2_BUCKET_NAME || 'virale';
+          const body = buffer ?? Buffer.from(await file.arrayBuffer());
 
-        await r2.send(new PutObjectCommand({
-          Bucket: bucketName,
-          Key: fileName,
-          Body: buffer,
-          ContentType: file.type || 'application/octet-stream'
-        }));
+          await r2.send(new PutObjectCommand({
+            Bucket: bucketName,
+            Key: fileName,
+            Body: body,
+            ContentType: contentType
+          }));
 
-        const cleanDomain = r2PublicDomain.replace(/\/$/, '');
-        const fileUrl = `${cleanDomain}/${fileName}`;
-        console.log(`[Storage] Uploaded successfully to Cloudflare R2: ${fileUrl}`);
-        return fileUrl;
+          const cleanDomain = r2PublicDomain.replace(/\/$/, '');
+          const fileUrl = `${cleanDomain}/${fileName}`;
+          console.log(`[Storage] Uploaded successfully to Cloudflare R2: ${fileUrl}`);
+          return fileUrl;
+        } catch (r2Err) {
+          console.warn('[Storage] Cloudflare R2 upload failed, falling back to Supabase Storage:', r2Err);
+        }
       }
 
-      // 2. Fallback to Supabase Storage
-      const { data, error } = await supabase.storage
+      // 2. Fallback to Supabase Storage (use admin client on server to bypass RLS)
+      const client = isServer ? (await import('../supabase')).supabaseAdmin : supabase;
+      const { data, error } = await client.storage
         .from(bucket)
-        .upload(fileName, file, {
+        .upload(fileName, buffer ?? file, {
           cacheControl: '3600',
-          upsert: false
+          upsert: false,
+          contentType
         });
 
       if (error) {
@@ -67,7 +76,7 @@ export const storageService = {
         return null;
       }
 
-      const { data: { publicUrl } } = supabase.storage
+      const { data: { publicUrl } } = client.storage
         .from(bucket)
         .getPublicUrl(data.path);
 

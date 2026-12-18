@@ -27,6 +27,67 @@ interface SkillStudioModalProps {
 
 type StudioTab = 'references' | 'grill_me' | 'assets' | 'memory';
 
+const MAX_VERCEL_UPLOAD_BYTES = 3 * 1024 * 1024;
+
+function getSafePreviewUrl(url: string): string {
+  if (!url || url.startsWith('/') || url.startsWith('blob:') || url.startsWith('data:')) {
+    return url;
+  }
+  if (url.includes('.r2.dev/') || url.includes('.r2.cloudflarestorage.com/')) {
+    return `/api/media/proxy?url=${encodeURIComponent(url)}`;
+  }
+  return url;
+}
+
+async function compressImageIfNeeded(file: File): Promise<File> {
+  if (!file.type.startsWith('image/') || file.size <= MAX_VERCEL_UPLOAD_BYTES) {
+    return file;
+  }
+  try {
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = objectUrl;
+      });
+      const maxDim = 1920;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const width = Math.max(1, Math.round(img.width * scale));
+      const height = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return file;
+      ctx.drawImage(img, 0, 0, width, height);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, 'image/jpeg', 0.85)
+      );
+      if (!blob) return file;
+      const safeName = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+      return new File([blob], safeName, { type: 'image/jpeg' });
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  } catch {
+    return file;
+  }
+}
+
+async function parseUploadResponse(res: Response): Promise<{ url?: string; error?: string }> {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    if (res.status === 413) {
+      return { error: 'Файл слишком большой (макс. 4 МБ). Попробуйте сжать скриншот.' };
+    }
+    return { error: `Ошибка сервера (${res.status})` };
+  }
+}
+
 export const SkillStudioModal: React.FC<SkillStudioModalProps> = ({
   isOpen,
   onClose,
@@ -111,19 +172,33 @@ export const SkillStudioModal: React.FC<SkillStudioModalProps> = ({
 
   const handleScreenshotUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
+    const remaining = 5 - screenshotUrls.length;
+    if (remaining <= 0) {
+      setError('Можно загрузить максимум 5 скриншотов.');
+      return;
+    }
     setUploadingScreens(true);
     setError(null);
+    const errors: string[] = [];
     try {
       const next: string[] = [...screenshotUrls];
-      for (const file of Array.from(files).slice(0, 5 - next.length)) {
+      for (const rawFile of Array.from(files).slice(0, remaining)) {
+        const file = await compressImageIfNeeded(rawFile);
         const form = new FormData();
         form.append('file', file);
         form.append('path', `skills/refs/${Date.now()}_${file.name}`);
         const res = await fetch('/api/storage/upload', { method: 'POST', body: form });
-        const data = await res.json();
-        if (res.ok && data.url) next.push(data.url);
+        const data = await parseUploadResponse(res);
+        if (res.ok && data.url) {
+          next.push(data.url);
+        } else {
+          errors.push(`${rawFile.name}: ${data.error || 'не удалось загрузить'}`);
+        }
       }
       setScreenshotUrls(next);
+      if (errors.length > 0) {
+        setError(`Ошибка загрузки скриншотов — ${errors.join('; ')}`);
+      }
     } catch (e: any) {
       setError(e.message || 'Ошибка загрузки скриншотов');
     } finally {
@@ -192,14 +267,19 @@ export const SkillStudioModal: React.FC<SkillStudioModalProps> = ({
     if (!files || !activeSkill || activeSkill.id.startsWith('preset_')) return;
     setUploadingAsset(true);
     setError(null);
+    const errors: string[] = [];
     try {
-      for (const file of Array.from(files).slice(0, 3)) {
+      for (const rawFile of Array.from(files).slice(0, 3)) {
+        const file = await compressImageIfNeeded(rawFile);
         const form = new FormData();
         form.append('file', file);
         form.append('path', `skills/${activeSkill.id}/assets/${Date.now()}_${file.name}`);
         const upRes = await fetch('/api/storage/upload', { method: 'POST', body: form });
-        const upData = await upRes.json();
-        if (!upRes.ok || !upData.url) continue;
+        const upData = await parseUploadResponse(upRes);
+        if (!upRes.ok || !upData.url) {
+          errors.push(`${rawFile.name}: ${upData.error || 'не удалось загрузить'}`);
+          continue;
+        }
 
         const assetType = file.type.startsWith('video/') ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'image';
         const linkRes = await fetch(`/api/skills/${activeSkill.id}/assets`, {
@@ -210,7 +290,12 @@ export const SkillStudioModal: React.FC<SkillStudioModalProps> = ({
         const linkData = await linkRes.json();
         if (linkRes.ok && linkData.asset) {
           setAssets((prev) => [linkData.asset, ...prev]);
+        } else {
+          errors.push(`${rawFile.name}: ${linkData.error || 'не удалось сохранить ассет'}`);
         }
+      }
+      if (errors.length > 0) {
+        setError(`Ошибка загрузки ассетов — ${errors.join('; ')}`);
       }
     } catch (e: any) {
       setError(e.message);
@@ -363,15 +448,32 @@ export const SkillStudioModal: React.FC<SkillStudioModalProps> = ({
                       type="file"
                       accept="image/*"
                       multiple
+                      disabled={uploadingScreens || screenshotUrls.length >= 5}
                       className="hidden"
-                      onChange={(e) => handleScreenshotUpload(e.target.files)}
+                      onChange={(e) => {
+                        const selected = e.target.files;
+                        handleScreenshotUpload(selected);
+                        e.target.value = '';
+                      }}
                     />
                   </label>
                   {screenshotUrls.length > 0 && (
                     <div className="flex flex-wrap gap-2">
                       {screenshotUrls.map((src, i) => (
-                        <div key={i} className="relative w-14 h-20 rounded-lg overflow-hidden border border-white/15">
-                          <img src={src} alt="" className="w-full h-full object-cover" />
+                        <div key={i} className="relative w-14 h-20 rounded-lg overflow-hidden border border-white/15 bg-black/40">
+                          <img
+                            src={getSafePreviewUrl(src)}
+                            alt=""
+                            crossOrigin="anonymous"
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              const img = e.currentTarget;
+                              if (!img.dataset.proxied) {
+                                img.dataset.proxied = '1';
+                                img.src = `/api/media/proxy?url=${encodeURIComponent(src)}`;
+                              }
+                            }}
+                          />
                           <button
                             type="button"
                             onClick={() => setScreenshotUrls(screenshotUrls.filter((_, idx) => idx !== i))}
@@ -491,15 +593,32 @@ export const SkillStudioModal: React.FC<SkillStudioModalProps> = ({
                     type="file"
                     accept="image/*,video/*"
                     multiple
+                    disabled={uploadingAsset}
                     className="hidden"
-                    onChange={(e) => handleUploadBrandAsset(e.target.files)}
+                    onChange={(e) => {
+                      const selected = e.target.files;
+                      handleUploadBrandAsset(selected);
+                      e.target.value = '';
+                    }}
                   />
                 </label>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   {assets.map((asset) => (
                     <div key={asset.id} className="rounded-xl bg-black/40 border border-white/10 p-2 space-y-1.5">
-                      <img src={asset.public_url} alt="" className="w-full h-24 object-cover rounded-lg" />
+                      <img
+                        src={getSafePreviewUrl(asset.public_url)}
+                        alt=""
+                        crossOrigin="anonymous"
+                        className="w-full h-24 object-cover rounded-lg"
+                        onError={(e) => {
+                          const img = e.currentTarget;
+                          if (!img.dataset.proxied) {
+                            img.dataset.proxied = '1';
+                            img.src = `/api/media/proxy?url=${encodeURIComponent(asset.public_url)}`;
+                          }
+                        }}
+                      />
                       <p className="text-[10px] text-white/70 line-clamp-2">{asset.description}</p>
                     </div>
                   ))}
