@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import { useRouter, Link } from '@/navigation';
@@ -41,7 +41,7 @@ import type { GeneratedReelsScript } from '@/lib/ai/reelsEngine';
 
 type StudioMode = 'single' | 'sprint' | 'pain_mining';
 
-export default function ReelsStudioPage() {
+function ReelsStudioContent() {
   const locale = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -1043,5 +1043,19 @@ export default function ReelsStudioPage() {
         }}
       />
     </div>
+  );
+}
+
+export default function ReelsStudioPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-[60vh] flex items-center justify-center">
+          <Loader2 size={28} className="animate-spin text-purple-400" />
+        </div>
+      }
+    >
+      <ReelsStudioContent />
+    </Suspense>
   );
 }

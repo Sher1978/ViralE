@@ -389,7 +389,7 @@ export async function generateContentSprint(
   const expertContext = buildExpertContextString(expert);
   const targetWords = Math.round(durationSec * 2.3);
 
-  const planSlots: Array<{ huntStage: HuntStage; angleCell: AngleCell; templateSlug: string }> = [
+  const allSlots: Array<{ huntStage: HuntStage; angleCell: AngleCell; templateSlug: string }> = [
     { huntStage: 1, angleCell: 'market_present', templateSlug: 'fomo_quiet_shift' },
     { huntStage: 2, angleCell: 'detail_present', templateSlug: 'mistake_one_minute' },
     { huntStage: 2, angleCell: 'system_past', templateSlug: 'myth_unpopular_take' },
@@ -400,7 +400,8 @@ export async function generateContentSprint(
     { huntStage: 5, angleCell: 'market_future', templateSlug: 'fomo_window_now' },
     { huntStage: 1, angleCell: 'market_past', templateSlug: 'story_anti_case' },
     { huntStage: 4, angleCell: 'system_present', templateSlug: 'fomo_insider_peek' },
-  ].slice(0, safeCount);
+  ];
+  const planSlots = allSlots.slice(0, safeCount);
 
   const prompt = `Ты — контент-директор. Собери контент-спринт из ${safeCount} разных сценариев Reels вокруг темы "${topic}" на языке ${languageName}.
 Каждый ролик закрывает СВОЮ ступень Ханта и свой угол матрицы — они НЕ должны повторять друг друга.
