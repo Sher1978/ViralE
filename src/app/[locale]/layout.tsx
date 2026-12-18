@@ -41,9 +41,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Viral Engine — AI Content Production",
-  description: "Your digital shadow works while you rest. Premium AI content factory in your pocket.",
-  keywords: ["viral engine", "AI content", "reels", "shorts", "content automation"],
+  title: "ViralE (Viral Engine) — AI Reels Studio & Auto-Montage",
+  description: "Full-cycle AI Reels Studio: Expert Portrait (PDF/DOCX + Proof Bank), Hunt's Ladder, 3×3 Angle Matrix, FOMO templates, Teleprompter, and HyperFrames AI auto-montage.",
+  keywords: ["viral engine", "AI reels studio", "FOMO scripts", "Hunt's ladder", "TRIZ marketing", "teleprompter", "auto-montage", "HyperFrames"],
   manifest: "/manifest.json",
   icons: {
     icon: "/icon-512x512.png",
@@ -108,7 +108,7 @@ export default async function LocaleLayout({
                   "alternateName": "Viral Engine by Sherlock",
                   "url": "https://virale.uno",
                   "logo": "https://virale.uno/icon-512x512.png",
-                  "description": "Первый инженерный AI-двигатель виральности. 4-этапная генерация сценариев (ДНК, Хант, ТРИЗ), телесуфлер, безликое видео, HeyGen аватары, монтаж B-roll смысловых пуль и автопостинг в 5 соцсетей за 5 минут.",
+                  "description": "AI-студия полного цикла для производства Reels и Shorts: Портрет эксперта (PDF/DOCX, Proof Bank), Лестница Ханта (1–5), Матрица углов 3×3 (ТРИЗ), FOMO-шаблоны с проверкой Critic Pass, телесуфлёр, AI-аватары HeyGen и автомонтаж по персональным скиллам (HyperFrames 1080p/4K).",
                   "founder": {
                     "@type": "Organization",
                     "name": "Sherlock Studio"
@@ -130,7 +130,7 @@ export default async function LocaleLayout({
                     "@type": "AggregateOffer",
                     "priceCurrency": "USD",
                     "lowPrice": "0",
-                    "highPrice": "39.90",
+                    "highPrice": "149",
                     "offerCount": "4"
                   }
                 },
@@ -143,23 +143,23 @@ export default async function LocaleLayout({
                       "name": "Чем ViralE отличается от ChatGPT?",
                       "acceptedAnswer": {
                         "@type": "Answer",
-                        "text": "ChatGPT дает только сырой текст. ViralE предоставляет готовый медиапак: видео (Reels/Shorts), Instagram-карусель на 5-10 слайдов, визуальную обложку и нативные текстовые материалы для 5 платформ из 1 мысли за 5 минут."
+                        "text": "ChatGPT выдаёт однотипный текст без контекста воронки. ViralE использует структурированный Портрет эксперта (PDF/DOCX, реальные кейсы из Proof Bank, цитаты ЦА и стоп-лист клише), строит сценарии по Лестнице Ханта, Матрице углов 3×3 (ТРИЗ) и FOMO-шаблонам с проверкой редактора Critic Pass, а затем запускает запись на телесуфлёр или автомонтаж в 1080p/4K."
                       }
                     },
                     {
                       "@type": "Question",
-                      "name": "Как работает 4-этапный принцип генерации контента для ИИ?",
+                      "name": "Как работает 4-этапный конвейер генерации Reels в ViralE?",
                       "acceptedAnswer": {
                         "@type": "Answer",
-                        "text": "1 этап: 3-ступенчатая генерация сценария по цифровой ДНК, лестнице Ханта и матрице ТРИЗ с выходом 6 вариантов. 2 этап: Продакшн (Телесуфлер, HeyGen аватар, Face Swap, Faceless video). 3 этап: Монтаж (авто-субтитры, B-roll перебивки со стоков, спецэффекты). 4 этап: Экспорт (Reels, TikTok, YouTube Shorts, Facebook, LinkedIn, Threads за 5 минут)."
+                        "text": "1) Портрет эксперта и Proof Bank (загрузка PDF/DOCX/текста и примеров речи). 2) Reels Studio в 3 клика: Лестница Ханта (1–5) × Матрица 3×3 × FOMO/кастомные шаблоны с 5 вариантами хука и проверкой Critic Pass. 3) Продакшн: умный телесуфлёр (основной), HeyGen AI-аватар, Faceless или Whiteboard. 4) Автомонтаж HyperFrames по персональным AI-скиллам из референсов."
                       }
                     },
                     {
                       "@type": "Question",
-                      "name": "Будет ли контент звучать естественно и передавать мой авторский стиль?",
+                      "name": "Сколько экспертных профилей можно вести в одном аккаунте?",
                       "acceptedAnswer": {
                         "@type": "Answer",
-                        "text": "Технология «Цифровая ДНК» оцифровывает лексикон, манеру речи и ценности эксперта. Точность совпадения голоса — 91% в 47 нишах."
+                        "text": "На тарифах Free ($0) и Creator ($19/мес) доступен 1 экспертный профиль. На Pro Studio ($49/мес) — до 3 экспертов, на Agency / Team ($149/мес) — до 10 клиентских профилей в одном аккаунте."
                       }
                     },
                     {
@@ -167,7 +167,7 @@ export default async function LocaleLayout({
                       "name": "Могу ли я использовать свои API-ключи (BYOK)?",
                       "acceptedAnswer": {
                         "@type": "Answer",
-                        "text": "Да, на тарифном плане Scale ($39.90/мес) доступно прямое подключение API-ключей OpenAI, Anthropic, ElevenLabs и HeyGen."
+                        "text": "Да, начиная с тарифа Pro Studio ($49/мес) доступно подключение своих API-ключей Gemini, Anthropic Claude, Groq, ElevenLabs и HeyGen."
                       }
                     }
                   ]
@@ -180,26 +180,26 @@ export default async function LocaleLayout({
                     {
                       "@type": "ListItem",
                       "position": 1,
-                      "name": "Цифровая ДНК & Сценарии ТРИЗ",
-                      "description": "Синтез авторской личности и выработка 6 виральных сценариев по лестнице Ханта."
+                      "name": "Портрет эксперта и Proof Bank",
+                      "description": "Структурированный профиль эксперта с импортом PDF/DOCX/TXT, банком реальных кейсов, живыми цитатами клиентов и стоп-листом клише."
                     },
                     {
                       "@type": "ListItem",
                       "position": 2,
-                      "name": "AI Телесуфлер & Нейро-Продакшн",
-                      "description": "Запись до 60 сек по умному суфлеру, синтез HeyGen аватаров, Face Swap и Faceless Floss видео."
+                      "name": "Reels Studio (Хант × Матрица 3×3 × FOMO)",
+                      "description": "4-этапный AI-сценарист на Pro-модели с Critic Pass, A/B-хуками, Контент-спринтом (7 роликов) и Pain Mining из отзывов."
                     },
                     {
                       "@type": "ListItem",
                       "position": 3,
-                      "name": "Смысловые Пули (B-Roll Neuro-Editing)",
-                      "description": "Авто-субтитры и умный подбор B-roll кадров для увеличения удержания зрителей на +34%."
+                      "name": "Телесуфлёр, HeyGen и Faceless",
+                      "description": "Запись по адаптивному телесуфлёру, генерация AI-аватаров HeyGen, безликие видео и Whiteboard."
                     },
                     {
                       "@type": "ListItem",
                       "position": 4,
-                      "name": "Мультиформатный Экспорт в 5 Соцсетей",
-                      "description": "Создание пакета из видео MP4, карусели, обложки и постов для Instagram, TikTok, YouTube, LinkedIn, Threads."
+                      "name": "Автомонтаж по AI-скиллам (HyperFrames)",
+                      "description": "Клонирование стиля монтажа из 1–3 YouTube-референсов или скриншотов и облачный рендер MP4 в 1080p/4K."
                     }
                   ]
                 }

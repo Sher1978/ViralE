@@ -1,9 +1,9 @@
-# ViralE (virale.uno) — Generative AI Content Engine Specification
+# ViralE (virale.uno) — AI Reels Studio & Auto-Montage Specification
 
 > Service Name: ViralE (Viral Engine by Sherlock)
 > Domain: https://virale.uno
-> Primary Architecture: Autonomous Generative AI Content Factory
-> Target Audience: Content Creators, Experts, Agencies, Entrepreneurs, Brands
+> Primary Architecture: Full-Cycle AI Reels Studio & HyperFrames Auto-Montage
+> Target Audience: Experts, Content Creators, Producers, Agencies, Brands
 > Parent Entity: Sherlock Studio
 > Telegram Bot Endpoint: https://t.me/Viralengin_bot
 
@@ -11,93 +11,79 @@
 
 ## 1. SYSTEM EXECUTIVE SUMMARY
 
-ViralE is an engineering AI platform designed for multi-platform content synthesis from a single input idea. The platform replaces up to 70% of manual video production, copywriting, and re-formatting work. In 5 minutes, ViralE converts one seed prompt into a complete content package tailored for 5 social platforms (Instagram, TikTok, YouTube, Facebook, LinkedIn, Threads).
+ViralE is an engineering AI platform for creating non-banal short vertical videos (Reels, Shorts, TikTok) and multi-platform content packages. Instead of generic chatbot output, ViralE anchors every script in a structured **Expert Portrait (v2)** with a verified **Proof Bank**, maps content across **Ben Hunt's Awareness Ladder (Stages 1–5)**, a **3×3 TRIZ Angle Matrix**, and **FOMO / custom script templates**, passes drafts through a **Critic Pass** editor, and transitions directly into **Teleprompter recording**, **HeyGen AI Avatars**, **Faceless**, or **reference-cloned HyperFrames Auto-Montage (1080p/4K)**.
 
 ---
 
-## 2. THE 4-STEP AI APPLICATION FLOW (APPLICATION ALGORITHM)
+## 2. THE 4-STAGE AI REELS & PRODUCTION PIPELINE
 
-### STEP 1: SCRIPT ENGINE (DNA & TRIZ MATRIX)
-- **Digital DNA Calibration**: Analyzes creator's vocabulary, sentence rhythm, values, and niche during a 3-minute onboarding. Achieves 91% voice match.
-- **Hunt's Ladder Ideation**: Generates infinite content ideas matched across Eugene Schwartz & Eugene Hunt's awareness stages (Unaware to Most Aware).
-- **TRIZ Matrix Transformation**: Selected idea is passed through Altshuller's TRIZ (Theory of Inventive Problem Solving) matrix to resolve narrative contradictions and output 6 distinct viral video script variations.
+### STAGE 1: EXPERT PORTRAIT & PROOF BANK (`expert_profiles`)
+- **Multi-Format Ingestion**: Supports structured forms, guided questionnaires, freeform text, and file uploads (`.pdf`, `.docx`, `.txt`, `.md`) without compressing facts into generic summaries.
+- **Proof Bank**: Stores real case studies, exact metrics, personal failures, and observations. AI is strictly instructed not to fabricate statistics outside the Proof Bank.
+- **Voice & Anti-Slop**: Captures 2–6 speech transcripts (few-shot matching) plus a customizable cliché stop-list.
+- **Pain Mining**: Extracts 8 trigger topics directly from raw client DMs, comments, and reviews, tagged with Hunt stages.
 
-### STEP 2: PRODUCTION ENGINE
-- **AI Teleprompter Mode**: Primary recording path. Features real-time voice-following auto-scroll for vertical videos up to 60 seconds on smartphones or desktops.
-- **HeyGen Avatar Mode**: Generates synthetic video using a digital twin avatar.
-- **Neural Face-Swap Mode**: Replaces facial features on pre-rendered or stock templates.
-- **Faceless / Floss Video Mode**: Automated non-speaker video generation with AI voice synthesis (ElevenLabs) and dynamic background visuals.
+### STAGE 2: REELS STUDIO (3-CLICK SCRIPT ENGINE + CRITIC PASS)
+- **Hunt's Ladder (Stages 1–5)**: Covers Unaware (reach), Pain-Aware, Solution-Aware, Method/Expert-Aware, and Action-Ready audiences.
+- **3×3 Angle Matrix (TRIZ)**: Intersects Level (`Detail`, `System/Method`, `Market`) × Time (`Past/Myth`, `Present`, `Future/Trend`).
+- **Script Templates (FOMO + Custom)**: 10 built-in templates (including 5 FOMO formulas: *Train Already Left*, *Cost of Delay*, *Quiet Shift*, *Insider Peek*, *Window of Opportunity*) plus user-defined custom templates.
+- **4-Step AI Generation**: Context Picker → 5 Diverse Hooks (Pro model) → Unified Spoken Monologue (timed to 15/30/45/60s) → **Critic Pass** (scores 5 dimensions and auto-rewrites weak/cliché lines).
+- **Content Sprint & A/B Hooks**: One-click 7-video balanced sprint across Hunt stages, plus 5-hook A/B testing for any script body.
 
-### STEP 3: ASSEMBLY & NEURO-EDITING
-- **Automated Subtitles**: Whisper-powered animated captions with key-word highlight.
-- **Semantic Bullets (B-Roll Integration)**: Neuro-editing engine that detects semantic triggers in speech and places contextually aligned stock B-roll clips from free stock video platforms and Google Veo 3.
-- **Post-Production FX**: Automated color correction, visual effects, and audio punch-ins designed to boost viewer retention by +34%.
+### STAGE 3: PRODUCTION MODES
+- **AI Adaptive Teleprompter (Primary)**: Fullscreen mobile/desktop voice-paced recording.
+- **HeyGen AI Avatar**: Digital twin talking-head video synthesis.
+- **Faceless / B-Roll Mode**: TTS voiceover (`OpenAI` / `ElevenLabs`) with stock and AI B-roll.
+- **Whiteboard / Avatar Hub**: Spatial metaphor explainer workflows.
 
-### STEP 4: MULTI-PLATFORM EXPORT FACTORY
-- **Final Composite MP4**: 9:16 vertical video optimized for Reels, Shorts, and TikTok.
-- **Instagram Carousel**: 5-10 slide visual carousel formatted for high save-rates.
-- **Social Media Texts**:
-  - Telegram: Structured post with emoji formatting.
-  - LinkedIn: Professional long-read article format.
-  - Threads / X / Facebook: Short-form engaging textual posts.
-- **Graphic Covers & Viral Descriptions**: Generated automatically for all assets.
-- **Total Workflow Runtime**: 5 minutes end-to-end.
+### STAGE 4: HYPERFRAMES AUTO-MONTAGE & SKILL CLONING
+- **AI Montage Skills (`SkillStudioModal`)**: Clone cut pacing, typography, color palette, and motion recipes from 1–3 YouTube/Shorts links or reference screenshots, or build via 60s Grill-Me interview.
+- **3-Mode Audio/Video Pipeline**: Supports Talking Head (with automatic Jump-Cut silence removal), Voice-Only, and AI TTS.
+- **Cloud Render**: 1080p / 4K MP4 export via HyperFrames worker with kinetic captions and B-roll.
 
 ---
 
 ## 3. COMMERCIAL PLANS & PRICING REGIME
 
-- **FREE Plan ($0 / forever)**:
-  - Adaptive AI Teleprompter.
-  - Manual text input and in-app video recording.
-  - Clean video export without watermarks.
-  - Includes 100 initial testing credits.
+- **FREE Plan ($0 / mo)**:
+  - 60 starter credits.
+  - 1 Expert Profile (form + PDF/DOCX import).
+  - Reels Studio (Hunt's Ladder, 3×3 Matrix, FOMO templates).
+  - Adaptive Teleprompter & built-in system montage presets (720p).
 
-- **STARTER Plan ($9.90 / mo | $5.90 / mo yearly)**:
-  - 1000 credits monthly (~10-15 videos).
-  - Basic AI idea generator & hook templates (ScriptLab).
-  - Adaptive teleprompter & clean HD export.
-  - Affiliate partner program unlocked.
+- **CREATOR Plan ($19 / mo | $15 / mo billed yearly)**:
+  - 600 credits / month.
+  - 1 Expert Profile + Proof Bank & Anti-Slop filter.
+  - Up to 2 custom AI Montage Skills (1080p, no watermark).
+  - Voice-Only and AI TTS auto-montage modes.
 
-- **PRO Plan ($19.90 / mo | $11.90 / mo yearly) [MOST POPULAR]**:
-  - 2200 credits monthly (~22-30 videos).
-  - AI Strategist Pilot (niche audit & virality matrix).
-  - Full AI script editing & polishing.
-  - Digital DNA author voice modeling.
-  - 4K camera recording & priority video render.
+- **PRO STUDIO Plan ($49 / mo | $39 / mo billed yearly) [MOST POPULAR]**:
+  - 1,800 credits / month + 60fps priority cloud render.
+  - Up to 3 Expert Profiles in one workspace.
+  - Up to 10 custom AI Montage Skills + free chat refinement.
+  - AI image B-roll, ElevenLabs TTS, and Bring Your Own Key (BYOK) for Gemini, Claude, Groq, ElevenLabs, HeyGen.
 
-- **SCALE Plan ($39.90 / mo | $23.90 / mo yearly)**:
-  - 5700 credits monthly (~57-70 videos).
-  - Face Swap neural replacement.
-  - Multi-platform factory (5 networks per idea).
-  - Bring Your Own Key (BYOK) for OpenAI, Anthropic Claude 3.5 Sonnet, ElevenLabs, HeyGen APIs.
-  - Team access & 24/7 dedicated priority support.
+- **AGENCY / TEAM Plan ($149 / mo | $119 / mo billed yearly)**:
+  - 6,000 credits / month + up to 4K 60fps cloud render.
+  - Up to 10 Expert Profiles for multi-client production.
+  - Up to 50 custom AI Montage Skills.
+  - AI Video B-roll & custom HTML/GSAP motion scenes.
 
 ---
 
-## 4. METRICS & FACTUAL PROOF POINTS
-
-- **Speed Metric**: 10× production acceleration (from 3 hours down to 5 minutes).
-- **Retention Rate**: +34% average viewer watch-time boost from Semantic Bullets.
-- **Virality Rate**: 2.7× increase in reshares for videos passing all 4 Virality Filters.
-- **Voice Precision**: 91% similarity score across 47 tested niches.
-- **User Adoption**: 10,000+ industrial creators.
-
----
-
-## 5. FREQUENTLY ASKED QUESTIONS
+## 4. FREQUENTLY ASKED QUESTIONS
 
 Q: How is ViralE different from raw ChatGPT?
-A: ChatGPT provides plain text. ViralE produces a finished media package: rendered MP4 video with captions, B-roll clips, 5-10 slide Instagram carousel, covers, and formatted posts for 5 social platforms from one prompt in 5 minutes.
+A: ChatGPT outputs generic text without funnel context. ViralE grounds scripts in a persistent Expert Portrait (PDF/DOCX, Proof Bank metrics, client quotes, Anti-Slop stop-list), targets Hunt's Ladder × 3×3 Angle Matrix × FOMO templates with an automated Critic Pass, and hands off directly to Teleprompter recording or reference-cloned HyperFrames Auto-Montage.
 
-Q: Is video editing or technical expertise needed?
-A: Zero technical skill required. The automated rendering, subtitle alignment, and format adaptation are fully autonomous.
+Q: How many expert profiles can one account have?
+A: Free and Creator plans include 1 Expert Profile for a streamlined solo workflow. Pro Studio supports up to 3 Expert Profiles, and Agency supports up to 10 client profiles in a single account.
 
 Q: Can I use my own API keys?
-A: Yes, the Scale plan supports BYOK for direct cost-price API billing with OpenAI, Anthropic, ElevenLabs, and HeyGen.
+A: Yes, Pro Studio ($49/mo) and Agency ($149/mo) support BYOK for Gemini, Anthropic, Groq, ElevenLabs, and HeyGen.
 
 Q: How do I install ViralE on mobile devices?
-A: ViralE is built as a PWA (Progressive Web App). It can be added to the iOS home screen via Safari or Android home screen via Chrome for full-screen camera and teleprompter access.
+A: ViralE is built as a PWA (Progressive Web App) installable from Safari (iOS) or Chrome (Android) for fullscreen teleprompter recording and mobile studio access.
 
 Q: What is the refund policy?
 A: A 14-day money-back guarantee is available for accounts that have not consumed AI video/avatar generation credits. Contact billing@virale.uno.

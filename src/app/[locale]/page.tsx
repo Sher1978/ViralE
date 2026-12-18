@@ -253,7 +253,9 @@ const Hero = () => {
             <div className="space-y-4">
               <div className="flex items-center gap-3">
                 <div className="h-px flex-1 bg-white/10" />
-                <span className="font-jetbrains text-[9px] text-white/30 uppercase tracking-[0.25em]">Установить приложение PWA</span>
+                <span className="font-jetbrains text-[9px] text-white/30 uppercase tracking-[0.25em]">
+                  {locale === 'ru' ? 'Установить приложение PWA' : 'Install PWA App'}
+                </span>
                 <div className="h-px flex-1 bg-white/10" />
               </div>
               <div className="flex gap-4">
@@ -545,7 +547,7 @@ const SocialProof = () => {
             </div>
 
             <div className="flex gap-1 mb-6">
-              {[...Array(5)].map((_, i) => <Star size={16} fill="#D4AF37" className="text-virale-gold" />)}
+              {[...Array(5)].map((_, i) => <Star key={i} size={16} fill="#D4AF37" className="text-virale-gold" />)}
             </div>
 
             <p className="font-inter italic text-lg text-virale-text leading-relaxed">
@@ -561,7 +563,7 @@ const SocialProof = () => {
 const Pricing = () => {
   const t = useTranslations('landingVirale.pricing');
   const [isYearly, setIsYearly] = useState(false);
-  const tiers = ['free', 'starter', 'pro', 'scale'];
+  const tiers = ['free', 'creator', 'pro', 'agency'];
 
   return (
     <section id="pricing" className="py-24 max-w-[1280px] mx-auto px-5 md:px-10">

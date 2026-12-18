@@ -95,9 +95,25 @@
 
 * **`ideation_feed`**: `id`, `user_id`, `topic_title`, `rationale`, `status` (new/used/dismissed).
 
-* **`projects`**: `id`, `user_id`, `status` (ideation/scripting/storyboard/rendering/completed), `animation_tier`, `selected_media_id`.
+* **`projects`**: `id`, `user_id`, `status` (ideation/scripting/storyboard/rendering/completed), `animation_tier`, `selected_media_id`, `expert_profile_id`, `hunt_stage`, `angle_cell`, `template_id`, `duration_sec`, `critic_score`, `critic_notes`.
 
 * **`project_versions`**: `id`, `project_id`, `script_data` (JSON), `created_at`.
+
+---
+
+### 6. Обновление архитектуры v2: Reels Studio, Expert Profiles & HyperFrames (Декабрь 2026)
+
+1. **Мульти-профили экспертов (`public.expert_profiles`, `src/lib/experts/expertService.ts`)**:
+   - Лимитируются тарифом в `src/lib/pricing.ts` (`maxExpertProfiles`: `Free/Creator = 1`, `Pro Studio = 3`, `Agency = 10`).
+   - Хранят структурированные `audience_segments` (с `clientQuotes`), `proof_bank` (кейсы/факты/антикейсы), `voice_profile` (few-shot транскрипты), `objections`, `offer` (с `fomoTrigger`) и `anti_slop_list`.
+   - Поддерживают парсинг `.pdf` (нативно через Gemini), `.docx` (`mammoth`), `.txt`/`.md` и текста (`POST /api/experts/parse`), а также `Pain Mining` (`POST /api/experts/pain-mining`).
+2. **Библиотека шаблонов и 4-этапный движок сценариев (`src/lib/ai/reelsEngine.ts`, `public.script_templates`)**:
+   - 10 системных шаблонов (5 FOMO-формул + 5 базовых форматов) + пользовательские шаблоны (`GET/POST /api/templates`).
+   - Пайплайн `POST /api/reels/generate`: `Context Picker → 5 Hooks (PRO_MODEL) → Monologue Writer (PRO_MODEL) → Critic Pass (auto-polish при оценке < 7.5 или срабатывании стоп-листа)`.
+   - Поддерживает режимы: `single`, `hooks_ab`, `rewrite`, `sprint` (7 роликов по Лестнице Ханта).
+3. **Персональные скиллы монтажа и HyperFrames (`user_montage_skills`, `AutoMontageHub`)**:
+   - Клонирование стиля из YouTube-референсов и скриншотов (`/api/skills/extract`, `SkillStudioModal`) + облачный 1080p/4K рендер (`/api/render/hyperframes`).
+
 
 * **`feature_access`**: `user_id`, `feature_id` (e.g. `strategist_pilot`), `trial_started_at`, `is_subscribed`, `updated_at`.
 

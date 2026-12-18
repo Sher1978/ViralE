@@ -179,7 +179,7 @@ export default function IdeasPage() {
       const cleanRationale = rationale.replace(/^\(.*\)\s*/, '');
       finalContent = `${content}\n\n${cleanRationale}`;
     }
-    let url = `/app/projects/new/script?topic=${encodeURIComponent(finalContent)}&ideaTitle=${encodeURIComponent(content)}`;
+    const url = `/app/reels-studio?topic=${encodeURIComponent(finalContent)}`;
     router.push(url);
   };
 
@@ -292,6 +292,14 @@ export default function IdeasPage() {
           </h1>
 
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => router.push('/app/reels-studio')}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white hover:brightness-110 transition-all text-[9px] font-black uppercase tracking-widest shadow-lg"
+            >
+              <Sparkles size={13} />
+              <span>{locale === 'ru' ? 'Студия рилсов' : 'Reels Studio'}</span>
+            </button>
+
             <button
               onClick={() => setShowTour(true)}
               className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-purple-500/10 border border-purple-500/30 text-purple-300 hover:bg-purple-500/20 transition-all text-[9px] font-black uppercase tracking-widest shadow-md"

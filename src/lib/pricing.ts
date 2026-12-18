@@ -10,6 +10,7 @@ export interface PlanConfig {
   starsPrice: number; // Includes ~38% Telegram/AppStore commission adjustment
   monthlyCredits: number;
   maxSkills: number;
+  maxExpertProfiles: number;
   maxResolution: '720p' | '1080p' | '4k';
   maxFps: 30 | 60;
   watermark: boolean;
@@ -34,6 +35,7 @@ export const PLANS: Record<PlanId, PlanConfig> = {
     starsPrice: 0,
     monthlyCredits: 60,
     maxSkills: 0, // Only built-in system presets
+    maxExpertProfiles: 1,
     maxResolution: '720p',
     maxFps: 30,
     watermark: true,
@@ -55,6 +57,7 @@ export const PLANS: Record<PlanId, PlanConfig> = {
     starsPrice: 1450,
     monthlyCredits: 600,
     maxSkills: 2,
+    maxExpertProfiles: 1,
     maxResolution: '1080p',
     maxFps: 30,
     watermark: false,
@@ -76,6 +79,7 @@ export const PLANS: Record<PlanId, PlanConfig> = {
     starsPrice: 3750,
     monthlyCredits: 1800,
     maxSkills: 10,
+    maxExpertProfiles: 3,
     maxResolution: '1080p',
     maxFps: 60,
     watermark: false,
@@ -98,6 +102,7 @@ export const PLANS: Record<PlanId, PlanConfig> = {
     starsPrice: 11400,
     monthlyCredits: 6000,
     maxSkills: 50,
+    maxExpertProfiles: 10,
     maxResolution: '4k',
     maxFps: 60,
     watermark: false,
@@ -251,6 +256,7 @@ export function getOperationCost(
 
 export type EntitlementAction =
   | 'create_skill'
+  | 'create_expert'
   | 'voice_mode'
   | 'ai_images_broll'
   | 'ai_video_broll'
@@ -268,7 +274,7 @@ export interface EntitlementCheckResult {
 export function checkPlanEntitlement(
   profile: { tier?: LegacyPlanId | null } | null | undefined,
   action: EntitlementAction,
-  context: { currentSkillsCount?: number; hasByokElevenlabs?: boolean } = {}
+  context: { currentSkillsCount?: number; currentExpertsCount?: number; hasByokElevenlabs?: boolean } = {}
 ): EntitlementCheckResult {
   if (isSuperAdminTier(profile?.tier)) {
     return { allowed: true };
@@ -291,6 +297,20 @@ export function checkPlanEntitlement(
           allowed: false,
           requiredPlan: plan.id === 'creator' ? 'pro' : 'agency',
           reason: `Достигнут лимит персональных скиллов для тарифа ${plan.name} (${current}/${plan.maxSkills}).`,
+        };
+      }
+      return { allowed: true };
+    }
+    case 'create_expert': {
+      const current = context.currentExpertsCount ?? 0;
+      if (current >= plan.maxExpertProfiles) {
+        return {
+          allowed: false,
+          requiredPlan: plan.id === 'pro' ? 'agency' : 'pro',
+          reason:
+            plan.maxExpertProfiles === 1
+              ? `На тарифе ${plan.name} доступен 1 экспертный профиль. Перейдите на Pro Studio (до 3) или Agency (до 10).`
+              : `Достигнут лимит экспертных профилей для тарифа ${plan.name} (${current}/${plan.maxExpertProfiles}).`,
         };
       }
       return { allowed: true };
@@ -332,7 +352,7 @@ export function checkPlanEntitlement(
 export function assertPlanEntitlement(
   profile: { tier?: LegacyPlanId | null } | null | undefined,
   action: EntitlementAction,
-  context: { currentSkillsCount?: number; hasByokElevenlabs?: boolean } = {}
+  context: { currentSkillsCount?: number; currentExpertsCount?: number; hasByokElevenlabs?: boolean } = {}
 ): void {
   const result = checkPlanEntitlement(profile, action, context);
   if (!result.allowed) {

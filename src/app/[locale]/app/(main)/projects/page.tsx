@@ -156,9 +156,9 @@ export default function ProjectsPage() {
   const hubs = [
     {
       id: 'script',
-      title: locale === 'ru' ? 'IDEA LAB' : 'IDEA LAB',
-      desc: locale === 'ru' ? 'ЗАПУСТИТЬ ЛАБОРАТОРИЮ КОНТЕНТА ДЛЯ ГЛУБОКОЙ ПРОРАБОТКИ ИДЕЙ' : 'LAUNCH THE PRO CONTENT LAB FOR DEEP AI IDEATION',
-      href: '/app/projects/new/script',
+      title: locale === 'ru' ? 'REELS STUDIO' : 'REELS STUDIO',
+      desc: locale === 'ru' ? 'ЛЕСТНИЦА ХАНТА, МАТРИЦА УГЛОВ И FOMO-ШАБЛОНЫ В 3 КЛИКА' : 'HUNT LADDER, ANGLE MATRIX & FOMO TEMPLATES IN 3 CLICKS',
+      href: '/app/reels-studio',
       image: 'https://images.unsplash.com/photo-1455390582262-044cdead277a?q=80&w=1973&auto=format&fit=crop',
     },
     {
@@ -190,7 +190,16 @@ export default function ProjectsPage() {
           </p>
         </div>
  
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => router.push('/app/reels-studio')}
+            className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white text-[10px] font-black uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all flex items-center gap-1.5 shadow-lg"
+          >
+            <Sparkles size={13} />
+            <span>{locale === 'ru' ? 'Студия рилсов' : 'Reels Studio'}</span>
+          </button>
+
           <button
             type="button"
             onClick={() => router.push('/app/skills')}

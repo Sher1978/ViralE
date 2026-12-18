@@ -717,273 +717,267 @@
       "how": "How it works",
       "reviews": "Reviews",
       "pricing": "Pricing",
-      "cta": "GET ACCESS"
+      "cta": "OPEN STUDIO"
     },
     "hero": {
-      "ticker": "● VIRAL ENGINE — AI CONTENT FACTORY — EARLY ACCESS OPEN",
-      "title1": "FROM IDEA",
-      "title2": "TO READY REELS",
-      "title3": "IN 10 MINUTES",
-      "subtitle": "The first engineering AI-engine for virality. While competitors waste weekends on editing — you just press one button.",
-      "ctaPrimary": "GET EARLY ACCESS — 30 DAYS FREE",
-      "ctaSecondary": "Watch demo ↓",
+      "ticker": "● VIRAL ENGINE — AI REELS STUDIO & AUTO-MONTAGE — 2026",
+      "title1": "FROM EXPERT PORTRAIT",
+      "title2": "TO EDITED REELS",
+      "title3": "IN 3 CLICKS",
+      "subtitle": "An engineering AI studio for experts and agencies: import PDF/DOCX portraits & Proof Bank cases, Hunt's Ladder, 3×3 Angle Matrix, FOMO templates, teleprompter, and reference-cloned auto-montage.",
+      "ctaPrimary": "START FREE — 60 CREDITS INCLUDED",
+      "ctaSecondary": "See how it works ↓",
       "trust": {
         "noCard": "✓ No credit card required",
         "anytime": "✓ Cancel anytime",
-        "support": "✓ 24/7 Support"
+        "support": "✓ Telegram bot @Viralengin_bot"
       },
       "stats": {
-        "speed": "10×",
-        "speedLabel": "Faster",
-        "formats": "6+",
-        "formatsLabel": "Formats",
-        "prompt": "1",
-        "promptLabel": "Prompt. Done."
+        "speed": "3 clicks",
+        "speedLabel": "To script",
+        "formats": "5+",
+        "formatsLabel": "Video modes",
+        "prompt": "0",
+        "promptLabel": "AI clichés"
       }
     },
     "marquee": [
-      "VIRAL ENGINE",
-      "DIGITAL DNA",
-      "SEMANTIC BULLETS",
-      "AI VIDEO",
-      "4 VIRALITY FILTERS",
-      "TELEPROMPTER",
-      "$19.90 PER MONTH"
+      "EXPERT PORTRAIT + PROOF BANK",
+      "HUNT'S LADDER 1–5",
+      "3×3 ANGLE MATRIX (TRIZ)",
+      "FOMO TEMPLATES",
+      "ANTI-SLOP CRITIC PASS",
+      "ADAPTIVE TELEPROMPTER",
+      "AI MONTAGE SKILLS (HYPERFRAMES)"
     ],
     "technology": {
       "label": "// TECHNOLOGY",
-      "title": "THREE REASONS WHY VIRALE IS NOT JUST ANOTHER AI TOOL.",
+      "title": "WHY VIRALE SOUNDS LIKE A REAL EXPERT — NOT GENERIC CHATBOT SLOP.",
       "cards": [
         {
-          "title": "DIGITAL DNA",
-          "desc": "ViralE doesn't just write text — it analyzes your niche, speech patterns, and values. It creates content that sounds like YOU, not ChatGPT.",
-          "proof": "✓ Tested on 47 niches. 91% similarity to author's voice."
+          "title": "EXPERT PORTRAIT & PROOF BANK",
+          "desc": "Upload PDF, DOCX, notes, and speech transcripts. AI keeps your exact case numbers, real client quotes, and anti-cliché stop-list — never inventing fake statistics.",
+          "proof": "✓ PDF/DOCX/TXT import + voice matching + Anti-Slop filter."
         },
         {
-          "title": "SEMANTIC BULLETS",
-          "desc": "Neuro-editing technology. B-roll inserts are selected to simultaneously activate the viewer's logical and emotional perception.",
-          "proof": "✓ Average watch time +34% compared to standard editing."
+          "title": "HUNT × 3×3 MATRIX × FOMO",
+          "desc": "Pick the exact awareness stage (Hunt 1–5), TRIZ 3×3 angle cell, and a FOMO or custom script template. A built-in Critic Pass rewrites weak spots before filming.",
+          "proof": "✓ 10 seeded templates + custom formulas + 7-Reels Sprint mode."
         },
         {
-          "title": "4 VIRALITY FILTERS",
-          "desc": "Built-in mentor algorithm. The app physically won't let you publish a weak clip — it checks Click, Value Speed, Share, and Subscribe triggers.",
-          "proof": "✓ Videos passing all 4 filters get 2.7× more reposts."
+          "title": "TELEPROMPTER & AUTO-MONTAGE",
+          "desc": "Record via smart teleprompter, HeyGen AI avatar, or Faceless mode. Upload 1–3 reference videos or screenshots to clone an editing skill in 1080p/4K.",
+          "proof": "✓ Auto jump-cut, kinetic captions, and style-matched B-roll."
         }
       ]
     },
     "workflow": {
       "label": "// HOW IT WORKS",
-      "title1": "SPEED IS",
-      "title2": "YOUR GREATEST ASSET.",
-      "subtitle": "Competitors edit for 3 hours. You do it in 10 minutes. Below is the real process with a timer.",
-      "placeholder": "COMING SOON: 10-MINUTE CHALLENGE",
+      "title1": "END-TO-END STUDIO:",
+      "title2": "FROM INSIGHTS TO MP4.",
+      "subtitle": "From loading an expert's Proof Bank to a finished vertical video — without complex timelines.",
+      "placeholder": "REELS STUDIO WORKFLOW: 3 CLICKS TO PRODUCTION",
       "steps": [
         {
-          "time": "01:00",
-          "title": "IDEA",
-          "desc": "Pick or write your topic. ViralE extracts the core and forms the structure."
+          "time": "STEP 1",
+          "title": "EXPERT PORTRAIT",
+          "desc": "Upload PDF/DOCX briefs, real cases to Proof Bank, client quotes, and voice transcripts."
         },
         {
-          "time": "03:00",
-          "title": "DIGITAL DNA",
-          "desc": "The system generates 5 different scripts in your style. Choose the best one."
+          "time": "STEP 2",
+          "title": "HUNT & MATRIX",
+          "desc": "Enter a topic (or pull from Ideas / Pain Mining), choose Hunt stage and 3×3 angle."
         },
         {
-          "time": "07:00",
-          "title": "FILMING",
-          "desc": "Adaptive teleprompter manages the pace. You read — the system shoots."
+          "time": "STEP 3",
+          "title": "FOMO & CRITIC PASS",
+          "desc": "Apply a FOMO template: Pro model writes 5 distinct hooks, full speech, and runs Critic Pass."
         },
         {
-          "time": "09:00",
-          "title": "EDITING",
-          "desc": "AI picks Semantic Bullets (B-roll), adds subtitles and post-production effects."
+          "time": "STEP 4",
+          "title": "RECORD / AVATAR",
+          "desc": "Film on the adaptive teleprompter (primary) or launch HeyGen Avatar, Faceless, or Whiteboard."
         },
         {
-          "time": "10:00",
-          "title": "ALL READY",
-          "desc": "Video + cover + carousel (5 images) + text for 5 platforms — simultaneously."
+          "time": "STEP 5",
+          "title": "AUTO-MONTAGE",
+          "desc": "HyperFrames cuts pauses, adds kinetic captions, B-roll, and motion scenes in 1080p/4K."
         }
       ]
     },
     "comparison": {
       "label": "// COMPARISON",
-      "title": "CALCULATE HOW MUCH YOU ARE LOSING.",
+      "title": "WHY CREATORS AND AGENCIES SWITCH TO VIRALE.",
       "headers": [
-        "WITHOUT VIRALE",
-        "WITH VIRALE"
+        "GENERIC AI CHAT & MANUAL EDITING",
+        "WITH VIRALE REELS STUDIO"
       ],
       "rows": [
         [
-          "3 hours of editing for one video",
-          "10 minutes — from idea to publish"
+          "Cliché scripts like \"90% of experts fail...\"",
+          "Natural speech grounded in Proof Bank, client quotes & Critic Pass"
         ],
         [
-          "1 platform at a time",
-          "5 platforms simultaneously"
+          "Text without funnel intent",
+          "Targeted precision: Hunt Stage (1–5) × 3×3 Matrix × FOMO"
         ],
         [
-          "Generic AI content",
-          "Your voice, your meanings (Digital DNA)"
+          "Hours cutting pauses and styling captions",
+          "HyperFrames auto-montage cloned from your reference skills"
         ],
         [
-          "Weekends spent on production",
-          "Weekends are yours again"
+          "Re-prompting for every single video",
+          "Persistent Expert Portrait (up to 10 client portraits on Agency)"
         ],
         [
-          "Need an editor ($500–2000/mo)",
-          "ViralE for $39.90/mo replaces an editor"
-        ],
-        [
-          "Content released 1–2 times a week",
-          "Content released every day without burnout"
+          "Expensive video editors ($500–2,000/mo)",
+          "Starting at $19/mo for scripting, teleprompter & cloud render"
         ]
       ]
     },
     "social": {
       "label": "// FIRST RESULTS",
-      "title1": "WHAT FIRST",
-      "title2": "TESTERS ARE SAYING.",
+      "title1": "WHAT EXPERTS AND",
+      "title2": "PRODUCERS ARE SAYING.",
       "reviews": [
         {
           "name": "Alex M.",
           "handle": "@alexcreates · Dubai · 84K followers",
-          "quote": "\"Created 7 Reels in the first week. Used to take 3 days for one. ViralE is an unfair advantage.\"",
+          "quote": "\"Loaded real case numbers into Proof Bank and 3 speech samples — scripts finally stopped sounding like AI. Filmed 7 Reels in one evening.\"",
           "avatar": "A",
           "color": "orange"
         },
         {
           "name": "Sara K.",
           "handle": "@sarabuilds · Bali · 42K followers",
-          "quote": "\"Digital DNA actually works. For the first time in 2 years, my posts sound like me, not a robot. Tried 6 AI tools before this.\"",
+          "quote": "\"Hunt's Ladder + FOMO templates covered a full month of Reels. Cloning my reference edit style saved 10 hours a week.\"",
           "avatar": "S",
           "color": "gold"
         },
         {
           "name": "James T.",
           "handle": "@jamesgrowth · Vietnam · 127K followers",
-          "quote": "\"Started posting every day. Growth in 30 days — x2. Faceless video feature pays for the subscription itself.\"",
+          "quote": "\"Pain Mining from client DMs is a game changer. Pasted real comments and got 8 sharp topics plus a 7-video sprint in 5 minutes.\"",
           "avatar": "J",
           "color": "red"
         }
       ]
     },
     "pricing": {
-      "label": "// INVESTMENT",
-      "title1": "15 HOURS OF YOUR LIFE",
-      "title2": "PER WEEK.",
-      "subtitle": "You invest $1 a day — and get your freedom back. First 100 spots at $19.90 forever. {count} spots left.",
+      "label": "// PRICING",
+      "title1": "TRANSPARENT PLANS FOR",
+      "title2": "CREATORS & AGENCIES.",
+      "subtitle": "Start free with 60 credits. Scale up to multiple expert profiles and 4K AI montage skills.",
       "toggle": [
         "Monthly",
-        "Yearly (Save 40%)"
+        "Yearly (Save 20%)"
       ],
       "tiers": {
         "free": {
-          "title": "ViralE Free",
+          "title": "FREE",
           "price": "$0",
           "priceYearly": "$0",
           "features": [
-            "Adaptive teleprompter",
-            "Manual script input",
-            "Record video from app camera",
-            "Export clean video to device"
+            "60 starter credits",
+            "1 Expert Profile (form + PDF/DOCX import)",
+            "Reels Studio (Hunt, 3×3 Matrix, FOMO templates)",
+            "Adaptive teleprompter & system presets (720p)"
           ],
-          "cta": "Get Free"
+          "cta": "Start Free"
         },
-        "starter": {
-          "title": "ViralE Starter",
-          "price": "$9.90",
-          "priceYearly": "$5.90",
+        "creator": {
+          "title": "CREATOR",
+          "price": "$19",
+          "priceYearly": "$15",
           "features": [
-            "1,000 credits per month (= 20 full videos)",
-            "AI-idea & proven hook generation",
-            "Adaptive teleprompter & clean HD export",
-            "Affiliate program & payout unlocked"
+            "600 credits / month",
+            "1 Expert Profile + Proof Bank & Anti-Slop filter",
+            "Up to 2 custom AI Montage Skills (1080p)",
+            "Voice-only & AI TTS modes without watermark"
           ],
-          "cta": "Get Starter"
+          "cta": "Choose Creator"
         },
         "pro": {
-          "title": "ViralE Pro",
+          "title": "PRO STUDIO",
           "badge": "POPULAR",
-          "price": "$19.90",
-          "priceYearly": "$11.90",
+          "price": "$49",
+          "priceYearly": "$39",
           "features": [
-            "2,500 credits per month (= 50 full videos)",
-            "AI Strategist Pilot (niche audit & virality)",
-            "Full AI script editing & polishing",
-            "Digital DNA author voice calibration",
-            "4K camera recording & priority rendering"
+            "1,800 credits / month + 60fps priority render",
+            "Up to 3 Expert Profiles in one account",
+            "Up to 10 custom AI Montage Skills + free chat refine",
+            "AI image B-roll, ElevenLabs TTS & BYOK API keys"
           ],
-          "cta": "Get Pro"
+          "cta": "Choose Pro Studio"
         },
-        "scale": {
-          "title": "ViralE Scale",
-          "price": "$39.90",
-          "priceYearly": "$23.90",
+        "agency": {
+          "title": "AGENCY / TEAM",
+          "price": "$149",
+          "priceYearly": "$119",
           "features": [
-            "6,000 credits per month (= 120 full videos + AI Lab)",
-            "Face Swap neural replacement",
-            "Multi-format Content Factory (5 platforms)",
-            "BYOK (use your own custom API keys)",
-            "Team access & dedicated 24/7 priority"
+            "6,000 credits / month + up to 4K 60fps render",
+            "Up to 10 Expert Profiles for clients & brands",
+            "Up to 50 custom AI Montage Skills",
+            "AI Video B-roll & custom HTML/GSAP motion scenes"
           ],
-          "cta": "Get Scale"
+          "cta": "Choose Agency"
         }
       },
-      "urgency": "{count} of 100 spots taken",
+      "urgency": "{count}% of current cohort spots claimed",
       "trust": [
-        "🔒 Secure payment (Stripe)",
-        "↩ 14-day refund (if unused)",
+        "🔒 Secure payment (Stripe / Telegram Stars)",
+        "↩ 14-day refund on unused credits",
         "✕ Cancel anytime"
       ]
     },
     "faq": {
       "label": "// QUESTIONS",
-      "title": "YOU HAVE QUESTIONS. WE KNOW.",
+      "title": "FREQUENTLY ASKED QUESTIONS.",
       "items": [
         {
           "q": "How is ViralE different from ChatGPT?",
-          "a": "ChatGPT gives you text. ViralE gives you a finished video, a 5-image carousel, a cover, and posts for 5 platforms — all from one phrase. ChatGPT is ingredients. ViralE is a finished dish already on the table."
+          "a": "ChatGPT writes generic text without funnel context. ViralE uses your structured Expert Portrait (PDF/DOCX, Proof Bank cases, real client quotes, Anti-Slop stop-list), maps topics across Hunt's Ladder, a 3×3 Angle Matrix and FOMO templates with a Critic Pass editor — then takes you straight to the teleprompter or 1080p/4K auto-montage."
         },
         {
-          "q": "I'm not a techie. Can I handle it?",
-          "a": "If you know how to record a voice message in WhatsApp — you can handle ViralE. No editing. No design. No tech skills. Just: idea → button → ready content."
+          "q": "Why upload documents and Proof Bank facts to the Expert Portrait?",
+          "a": "So scripts never sound generic. Instead of fabricated '90% of experts' claims, AI cites your real metrics, failures, and client phrasing from uploaded briefs, PDFs, and speech transcripts."
         },
         {
-          "q": "Will the content sound like me or a robot?",
-          "a": "That's exactly why Digital DNA was created. In the first 3 minutes, you tell the system about yourself, your niche, and your communication style. Everything further is generated in your voice, with your meanings and values."
+          "q": "How many expert profiles can I manage in one account?",
+          "a": "Free and Creator plans include 1 Expert Profile with a clean, distraction-free interface. Pro Studio supports up to 3 expert profiles, and Agency supports up to 10 client profiles in a single workspace."
         },
         {
-          "q": "What is included in one 'content pack'?",
-          "a": "One content pack is a complete publication suite for all your channels: 1) A short viral video (Reels/Shorts), 2) A 5-10 slide Instagram carousel, 3) An adapted post for Telegram, 4) A professional LinkedIn article, and 5) Thread/X copy."
+          "q": "How do custom AI Montage Skills work?",
+          "a": "Upload 1–3 YouTube/Shorts links or reference screenshots. ViralE extracts cut pacing, typography, palette, and scene recipes into a reusable skill, then automatically edits your footage, voiceover, or text in that exact style."
         },
         {
-          "q": "How does the video generation work? Do I need to be on camera?",
-          "a": "No, you can choose 'Faceless Mode' where the AI completely synthesizes the voiceover and stitches dynamic, relevant B-rolls based on your theme. If you prefer to be in the video, our Studio provides a smart teleprompter for recording on your phone or PC."
+          "q": "Do I have to appear on camera?",
+          "a": "No. While the adaptive teleprompter is the primary production path, you can switch in one click to HeyGen AI Avatars, Faceless mode (TTS + B-roll + motion graphics), or Whiteboard."
         },
         {
-          "q": "Can I use my own API keys (BYOK)?",
-          "a": "Yes, on the Scale plan you can connect your private API keys for OpenAI, Anthropic, ElevenLabs, HeyGen, and other engines. In this mode, system credits are not spent, and you pay direct API cost prices to the providers."
+          "q": "Can I connect my own API keys (BYOK)?",
+          "a": "Yes, starting on Pro Studio ($49/mo) you can connect your own Gemini, Anthropic Claude, Groq, ElevenLabs, and HeyGen API keys."
         },
         {
-          "q": "Is it fully compatible with mobile devices?",
-          "a": "Yes! ViralE is built as a progressive web app (PWA). You can install it on your home screen directly from Safari or Chrome. Mobile front camera recording, voice input, and smart fullscreen teleprompter auto-scrolling are fully supported."
+          "q": "Does ViralE work on mobile devices?",
+          "a": "Yes! ViralE installs as a PWA on iOS (Safari) and Android (Chrome) with fullscreen front-camera teleprompter recording and cloud rendering."
         },
         {
-          "q": "What if I don't like it?",
-          "a": "We offer a 14-day refund window if you haven't used any AI avatar or video generation credits. Just email billing@virale.uno and we will return your money."
+          "q": "What is the refund policy?",
+          "a": "We offer a 14-day refund if you haven't spent credits on video or avatar generation. Contact billing@virale.uno."
         }
       ]
     },
     "finalCta": {
-      "title1": "STOP EDITING.",
-      "title2": "START VIRALING.",
-      "subtitle": "Create your Digital DNA in 3 minutes. First content pack — for free.",
-      "ctaPrimary": "GET EARLY ACCESS — 30 DAYS FREE",
-      "ctaSecondary": "Watch demo →",
-      "urgency": "{count} free spots left out of 100"
+      "title1": "STOP WRITING CLICHÉS.",
+      "title2": "LAUNCH YOUR REELS STUDIO.",
+      "subtitle": "Load your Expert Portrait in 3 minutes and generate your first non-banal script with teleprompter and auto-montage free.",
+      "ctaPrimary": "LAUNCH REELS STUDIO FREE",
+      "ctaSecondary": "Explore features →",
+      "urgency": "2-minute setup · 60 starter credits free"
     },
     "footer": {
-      "slogan": "AI virality engine for experts and content creators.",
+      "slogan": "Full-cycle AI Reels Studio for experts, producers, and content agencies.",
       "links": [
         "Privacy Policy",
         "Terms of Use",
@@ -1004,8 +998,8 @@
         "Travel",
         "Other"
       ],
-      "submit": "GET EARLY ACCESS",
-      "success": "You're on the list! We'll email you within 24 hours with access instructions."
+      "submit": "GET ACCESS",
+      "success": "Done! Check your email for access instructions."
     }
   }
 }

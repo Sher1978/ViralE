@@ -23,6 +23,8 @@ import {
 
 import { Link } from '@/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
+import { ExpertPortraitModal } from '@/components/experts/ExpertPortraitModal';
+import type { ExpertProfile } from '@/lib/types/expertProfile';
 
 interface DnaAnswers {
   sphere: string;
@@ -57,6 +59,10 @@ export default function DnaManagementPage() {
   const [resetting, setResetting] = useState(false);
   const [regeneratingAll, setRegeneratingAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [experts, setExperts] = useState<ExpertProfile[]>([]);
+  const [activeExpert, setActiveExpert] = useState<ExpertProfile | null>(null);
+  const [maxExperts, setMaxExperts] = useState(1);
+  const [portraitOpen, setPortraitOpen] = useState(false);
 
   const questions: { id: keyof DnaAnswers, label: string, placeholder: string, hint: string }[] = [
     { 
@@ -105,10 +111,23 @@ export default function DnaManagementPage() {
 
   useEffect(() => {
     async function loadData() {
-      await Promise.all([fetchDna(), fetchAnswers()]);
+      await Promise.all([fetchDna(), fetchAnswers(), fetchExperts()]);
     }
     loadData();
   }, []);
+
+  async function fetchExperts() {
+    try {
+      const res = await fetch('/api/experts');
+      if (res.ok) {
+        const data = await res.json();
+        const list: ExpertProfile[] = data.experts || [];
+        setExperts(list);
+        setMaxExperts(data.maxExpertProfiles || 1);
+        setActiveExpert(list.find((e) => e.is_default) || list[0] || null);
+      }
+    } catch { /* ignore */ }
+  }
 
   async function fetchDna() {
     try {
@@ -311,6 +330,29 @@ export default function DnaManagementPage() {
 
       {/* Main Layout: Grid or Staggered */}
       <div className="grid gap-6">
+        {activeExpert && (
+          <div className="rounded-3xl p-5 bg-gradient-to-r from-purple-600/15 via-[#0B1229] to-cyan-500/15 border border-cyan-500/30 flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1">
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-cyan-400">
+                Портрет эксперта v2 · Заполнено {activeExpert.completeness_score}%
+              </p>
+              <p className="text-sm font-bold text-white">
+                {activeExpert.name} · Кейсов и фактов: {activeExpert.proof_bank.length} · Примеров речи: {activeExpert.voice_profile.sampleTranscripts.length}
+              </p>
+              <p className="text-xs text-white/55">
+                Загрузите PDF / DOCX / TXT, цитаты клиентов и примеры речи — Студия рилсов будет писать без клише и выдуманных фактов.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPortraitOpen(true)}
+              className="px-5 py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white font-black text-xs uppercase tracking-wider hover:brightness-110"
+            >
+              Открыть портрет эксперта
+            </button>
+          </div>
+        )}
+
         {/* Current Identity View */}
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
@@ -531,6 +573,25 @@ export default function DnaManagementPage() {
           </button>
         </motion.div>
       </div>
+
+      <ExpertPortraitModal
+        isOpen={portraitOpen}
+        onClose={() => setPortraitOpen(false)}
+        expert={activeExpert}
+        experts={experts}
+        maxExpertProfiles={maxExperts}
+        onSaved={(updated) => {
+          setActiveExpert(updated);
+          setExperts((prev) => {
+            const exists = prev.some((e) => e.id === updated.id);
+            return exists ? prev.map((e) => (e.id === updated.id ? updated : e)) : [...prev, updated];
+          });
+        }}
+        onSelectExpert={(id) => {
+          const found = experts.find((e) => e.id === id);
+          if (found) setActiveExpert(found);
+        }}
+      />
 
       <style jsx>{`
         .custom-scrollbar::-webkit-scrollbar {

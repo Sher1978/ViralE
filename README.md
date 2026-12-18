@@ -1,72 +1,45 @@
-# GEO (Generative Engine Optimization) Audit & Deployment Guide for virale.uno
+# ViralE — AI Reels Studio & Auto-Montage Engine
 
-## 1. ТОТАЛЬНЫЙ АУДИТ КОНТЕНТА (STEP 0 - AUDIT LEDGER)
+Full-cycle AI content production platform (`virale.uno`) built with Next.js 16, Supabase, Google Gemini, HeyGen, and HyperFrames.
 
-В рамках тотального аудита существующего сайта **virale.uno (ViralE — Viral Engine by Sherlock)** оцифрованы и полностью сохранены 100% данных и показателей:
+## Core Capabilities
 
-- **Бренд и Домен**: ViralE (virale.uno), разработчик Sherlock Studio.
-- **Инженерные Метрики**:
-  - Скорость сборки контента: ускорение в 10 раз (с 3 часов до 5 минут).
-  - Точность воспроизведения авторского голоса в «Цифровой ДНК»: 91% (на базе тестирования 47 ниш).
-  - Удержание зрителей при использовании «Смысловых пуль» (neuro-editing B-rolls): +34%.
-  - Рост репостов для ролика, прошедшего 4 фильтра виральности: в 2.7 раза.
-  - Охваченные социальные сети из 1 промпта: 5 платформ (Instagram Reels & Carousels, TikTok, YouTube Shorts, Facebook, LinkedIn, Threads, Telegram).
-  - Мобильная доступность: PWA (Progressive Web App) для iOS (Safari) и Android (Chrome).
-- **Коммерческие Условия и Тарифная Сетка**:
-  - **FREE ($0/навсегда)**: Телесуфлер, manual input, запись видео, экспорт чистого видео, 100 стартовых кредитов.
-  - **STARTER ($9.90/мес | $5.90/мес при годовой)**: 1000 кредитов/мес (~10-15 видео), генератор идей и сценариев (ScriptLab), адаптивный телесуфлер, чистый HD экспорт, партнерская программа.
-  - **PRO ($19.90/мес | $11.90/мес при годовой) [ПОПУЛЯРНЫЙ]**: 2200 кредитов/мес (~22-30 видео), ИИ-Стратег Пилот, Цифровая ДНК, полный ИИ-монтаж сценариев, 4K съемка и приоритетный рендер.
-  - **SCALE ($39.90/мес | $23.90/мес при годовой)**: 5700 кредитов/мес (~57-70 видео), нейрозамена лиц (Face Swap), Фабрика 5 соцсетей из 1 мысли, BYOK (свои API-ключи OpenAI, Anthropic, ElevenLabs, HeyGen), командный доступ 24/7.
-- **Подтвержденные Отзывы Тестеров**:
-  - Alex M. (@alexcreates, Dubai, 84K followers) — 7 Reels за неделю.
-  - Sara K. (@sarabuilds, Bali, 42K followers) — оцифровка голоса.
-  - James T. (@jamesgrowth, Vietnam, 127K followers) — рост x2 за 30 дней.
+- **Expert Portrait v2 (`src/lib/experts/expertService.ts`, `ExpertPortraitModal`)**
+  - Structured profiles (`expert_profiles` table) with tariff limits (`Free/Creator = 1`, `Pro Studio = 3`, `Agency = 10`).
+  - Multi-format import: structured form, guided questionnaire, raw text, and `.pdf` / `.docx` / `.txt` / `.md` file parsing (`/api/experts/parse`).
+  - **Proof Bank** (real case metrics, failures, facts — prevents fabricated stats), real client quotes, few-shot voice transcripts, and customizable **Anti-Slop stop-list**.
+  - **Pain Mining** (`/api/experts/pain-mining`): extracts trigger topics directly from client DMs, comments, and reviews.
+- **Reels Studio (`/app/reels-studio`, `src/lib/ai/reelsEngine.ts`)**
+  - 3-click brief: **Hunt's Ladder (1–5)** × **3×3 Angle Matrix (TRIZ)** × **Script Templates** (10 built-in including 5 FOMO templates + custom user templates).
+  - 4-stage AI generation using `PRO_MODEL`: Context Picker → 5 Diverse Hooks → Monologue Writer → **Critic Pass** auto-polish.
+  - **Content Sprint** (7 balanced reels across Hunt stages) & **A/B Hook Variations**.
+- **Production & HyperFrames Auto-Montage**
+  - **Primary path:** Adaptive fullscreen **Teleprompter** (`/app/projects/[id]/studio?tab=teleprompter`).
+  - **Additional modes:** `AutoMontageHub` (3-mode audio/video pipeline + Jump-Cut + HyperFrames 1080p/4K cloud render), `HeyGenAvatarFlow`, `FacelessStudio`, and `AvatarHub`.
+  - **AI Montage Skills (`SkillStudioModal`)**: clone cut pacing, typography, and motion recipes from 1–3 YouTube links or reference screenshots.
+- **Telegram Integration:** Official bot `@Viralengin_bot` (`https://t.me/Viralengin_bot`).
 
----
+## Tech Stack & Setup
 
-## 2. ИНФОРМАЦИЯ О РАБОТЕ ПРИЛОЖЕНИЯ ДЛЯ ИИ (4-ЭТАПНЫЙ АЛГОРИТМ)
+- **Framework:** Next.js 16.2.4 (App Router, `next-intl` `en`/`ru`)
+- **Database & Storage:** Supabase (PostgreSQL + RLS + Storage) / Cloudflare R2 fallback
+- **AI:** `@google/genai`, `@anthropic-ai/sdk`, Groq, ElevenLabs, HeyGen, Fal.ai
+- **Video Render:** HyperFrames + FFmpeg
 
-Принцип работы приложения для ИИ состоит из четырёх последовательных этапов:
+### Development & Testing
 
-1. **Первый этап: Трёхступенчатая генерация сценария**
-   Производится на основе профиля клиента — так называемой **Цифровой ДНК**. Генерируется бесконечное количество идей для роликов по принципу **Лестницы Ханта**. Далее выбирается одна идея, и эта идея превращается в уникальный сценарий за счёт **Матрицы ТРИЗ**. Далее происходит генерация **6 разных вариантов вирального сценария** для роликов.
+```bash
+npm install
+npm run dev
+npx vitest run
+```
 
-2. **Второй этап: Продакшн**
-   Основной способ продакшена — **Телесуфлёр**, где эксперт с экрана зачитывает текст и записывает видео до 1 минуты. Альтернативные сценарии — генерация видео с помощью **аватара (HeyGen)**, либо генерация видео **с заменой лица (Face Swap)**, либо генерация видео **без спикера (Floss / Faceless video)**.
+### Database Migrations
 
-3. **Третий этап: Монтаж**
-   На монтаже добавляются **субтитры автоматически**. Также на этапе монтажа выставляются **ролики-перебивки (B-rolls)**, которые берутся с бесплатных платформ видео и нейросетей (Google Veo 3 / Stock Engines), плюс добавляются различные спецэффекты.
+Apply SQL files in `supabase/migrations/` in chronological order in the Supabase SQL Editor, including:
+- `20261216_montage_skills_and_hyperframes.sql`
+- `20261219_expert_profiles_and_templates.sql`
 
-4. **Четвёртый этап: Экспорт**
-   После процесса монтажа видео попадает на четвёртый этап экспорта, где это видео монтируется и к нему создаётся **текстовое виральное описание**, **графическая обложка**, а также контент в виде длинных текстов для постинга не только в Instagram, TikTok, YouTube, но также на Facebook, LinkedIn и в сеть Threads. Такой Flow позволяет создавать контент сразу для **5 различных социальных сетей за 5 минут**.
+### Deployment
 
----
-
-## 3. ВНЕДРЕННЫЕ GEO ЭЛЕМЕНТЫ И JSON-LD МИКРОРАЗМЕТКА
-
-1. **Валидный JSON-LD Граф inside `<head>`**:
-   В файл layouts и страниц внедрен скрипт `type="application/ld+json"` со связкой сущностей `@graph`:
-   - `@type: Organization` — бренд ViralE, контакты, автор Sherlock Studio, URL virale.uno.
-   - `@type: WebApplication` — характеристики PWA-приложения, диапазоны цен.
-   - `@type: FAQPage` — синхронизированные Q&A пары, считываемые ИИ-краулерами (Perplexity, ChatGPT, Gemini, SearchGPT).
-   - `@type: ItemList` — перечень 4 ключевых технологических модулей платформы.
-
-2. **ИИ-Карта `/llms.txt`**:
-   Создан сухой, макро-очищенный реестр фактов и условий платформы для ИИ-сканеров и парсеров в файлах `/llms.txt` и `/public/llms.txt`.
-
-3. **Сохранение Дизайна**:
-   Все visual-компоненты Next.js и существующий UI/UX полностью сохранены без изменений внешнего вида landing page.
-
----
-
-## 4. СИСТЕМА ОТСЛЕЖИВАНИЯ ИИ-ТРАФИКА И ИСТОЧНИКОВ ПЕРЕХОДА
-
-1. **Автоматический захват источников (`src/lib/analytics/trafficTracker.ts`)**:
-   - Чтение `document.referrer` для выявления переходов из `chatgpt.com`, `perplexity.ai`, `claude.ai`, `copilot.microsoft.com`, `gemini.google.com`.
-   - Захват параметров UTM (`utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`).
-2. **Раскрытие Dark Traffic (Прямых заходов)**:
-   - Анализ посадочных страниц: если переход без Referrer произошел на внутреннюю продуктовою страницу, метрика маркирует его как `is_dark_traffic: true`.
-   - Кэширование первичного источника в `sessionStorage` и `localStorage` под ключом `initial_ref`.
-3. **Опрос при онбординге (Zero-Party Data)**:
-   - Внедрен 8-й вопрос в калибровку ДНК («Как вы о нас узнали?»).
-   - Сохранение `trafficData` и `discovery_source` напрямую в базу данных профиля пользователя в Supabase (`raw_onboarding_data`).
+Production deploys automatically via Vercel on push to `main`.

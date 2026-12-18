@@ -86,4 +86,13 @@ describe('Pricing & Unit Margin Protection', () => {
     expect(getOperationCost('director_patch', 'creator')).toBe(2);
     expect(getOperationCost('director_patch', 'pro')).toBe(0);
   });
+
+  it('enforces maxExpertProfiles quota per plan', () => {
+    expect(checkPlanEntitlement({ tier: 'free' }, 'create_expert', { currentExpertsCount: 0 }).allowed).toBe(true);
+    expect(checkPlanEntitlement({ tier: 'free' }, 'create_expert', { currentExpertsCount: 1 }).allowed).toBe(false);
+    expect(checkPlanEntitlement({ tier: 'creator' }, 'create_expert', { currentExpertsCount: 1 }).allowed).toBe(false);
+    expect(checkPlanEntitlement({ tier: 'pro' }, 'create_expert', { currentExpertsCount: 2 }).allowed).toBe(true);
+    expect(checkPlanEntitlement({ tier: 'pro' }, 'create_expert', { currentExpertsCount: 3 }).allowed).toBe(false);
+    expect(checkPlanEntitlement({ tier: 'agency' }, 'create_expert', { currentExpertsCount: 9 }).allowed).toBe(true);
+  });
 });
