@@ -179,55 +179,13 @@ export default function IdeasPage() {
       const cleanRationale = rationale.replace(/^\(.*\)\s*/, '');
       finalContent = `${content}\n\n${cleanRationale}`;
     }
-    const url = `/app/reels-studio?topic=${encodeURIComponent(finalContent)}`;
+    const url = `/app/reels-studio?topic=${encodeURIComponent(finalContent)}&autostart=1`;
     router.push(url);
   };
 
   const handleTurboToScript = async (content: string, rationale?: string, ideaId?: string) => {
-    if (ideaId) {
-      await markIdeaAsUsed(ideaId);
-    }
-
-    const globalObj = typeof globalThis !== 'undefined' ? (globalThis as any) : null;
-    if (globalObj && typeof globalObj.document !== 'undefined') {
-      globalObj.document.cookie = `NEXT_LOCALE=${locale}; path=/; max-age=31536000; SameSite=Lax`;
-    }
-
-    let finalContent = content;
-    if (rationale && rationale.length > 3) {
-      const cleanRationale = rationale.replace(/^\(.*\)\s*/, '');
-      finalContent = `${content}\n\n${cleanRationale}`;
-    }
-
-    try {
-      setTurboLoadingTopic(content);
-      const res = await fetch('/api/script/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          coreIdea: finalContent,
-          mode: 'turbo',
-          locale
-        })
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Turbo script generation failed');
-
-      if (data.projectId) {
-        router.push(`/app/projects/${data.projectId}/studio?tab=script_editor`);
-      }
-    } catch (err: any) {
-      console.error('[IdeasPage] Turbo generation failed:', err);
-      // Fallback to standard script lab if turbo API fails
-      let url = `/app/projects/new/script?topic=${encodeURIComponent(finalContent)}&ideaTitle=${encodeURIComponent(content)}`;
-      router.push(url);
-    } finally {
-      // Smooth fade out after router navigation initiates
-      setTimeout(() => {
-        setTurboLoadingTopic(null);
-      }, 1500);
-    }
+    // Route directly into the live Magic Auto-Director flow instead of the fake loading overlay
+    await handleToScript(content, rationale, ideaId);
   };
 
   const handleToggleArchive = async (ideaId: string, currentStatus: string) => {
@@ -281,64 +239,42 @@ export default function IdeasPage() {
       {/* Top flow indicator */}
       <StatusStepper currentStep="idea" />
 
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center justify-between">
-          <h1 className="text-4xl font-black italic tracking-tighter uppercase leading-none">
-            {activeTab === 'new' 
-              ? (locale === 'ru' ? 'ИНСАЙТЫ' : 'INSIGHTS') 
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white leading-tight">
+            {activeTab === 'new'
+              ? (locale === 'ru' ? 'Идеи для роликов' : 'Video Ideas')
               : activeTab === 'archived'
-              ? (locale === 'ru' ? 'СОХРАНЕННЫЕ' : 'SAVED')
-              : (locale === 'ru' ? 'ОТРАБОТАННЫЕ' : 'SPENT IDEAS')}
+              ? (locale === 'ru' ? 'Сохранённые' : 'Saved')
+              : (locale === 'ru' ? 'Отработанные' : 'Used')}
           </h1>
 
           <div className="flex items-center gap-2">
             <button
               onClick={() => router.push('/app/reels-studio')}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white hover:brightness-110 transition-all text-[9px] font-black uppercase tracking-widest shadow-lg"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white hover:brightness-110 transition-all text-sm font-bold shadow-lg"
             >
-              <Sparkles size={13} />
-              <span>{locale === 'ru' ? 'Студия рилсов' : 'Reels Studio'}</span>
-            </button>
-
-            <button
-              onClick={() => setShowTour(true)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-purple-500/10 border border-purple-500/30 text-purple-300 hover:bg-purple-500/20 transition-all text-[9px] font-black uppercase tracking-widest shadow-md"
-              title={locale === 'ru' ? 'Инструкция по приложению' : 'App Guide & Tour'}
-            >
-              <HelpCircle size={14} className="text-purple-400" />
-              <span>{locale === 'ru' ? 'Инструкция' : 'Guide'}</span>
+              <Sparkles size={15} />
+              <span>{locale === 'ru' ? 'Студия' : 'Studio'}</span>
             </button>
 
             {isDnaComplete && activeTab === 'new' && (
-              <div className="flex flex-col gap-2 items-end">
-                <div className="flex items-center gap-2">
-                  <button 
-                    onClick={() => setShowDnaEditor(!showDnaEditor)}
-                    className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/5 border border-white/10 text-white/40 hover:text-purple-400 hover:border-purple-500/30 transition-all text-[9px] font-black uppercase tracking-widest"
-                  >
-                    <Dna size={14} className={showDnaEditor ? "text-purple-400 animate-pulse" : ""} />
-                    {showDnaEditor ? (locale === 'ru' ? 'Скрыть ДНК' : 'Hide DNA') : (locale === 'ru' ? 'Настроить ДНК' : 'Tune DNA')}
-                  </button>
-                  <InfoTooltip content={locale === 'ru' ? "Обновите ДНК для точности ИИ" : "Update DNA for AI accuracy"} />
-                </div>
-                <button 
-                  onClick={handleRegenerateMatrix}
-                  disabled={synthesisLoading}
-                  className="flex items-center gap-2 px-4 py-1.5 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400/80 hover:text-red-400 hover:bg-red-500/20 hover:border-red-500/40 transition-all text-[9px] font-black uppercase tracking-widest disabled:opacity-50"
-                >
-                  <RefreshCw size={12} className={synthesisLoading ? "animate-spin" : ""} />
-                  {synthesisLoading ? (locale === 'ru' ? 'Очистка...' : 'Clearing...') : (locale === 'ru' ? 'Сгенерировать новый контент' : 'Regenerate all content')}
-                </button>
-              </div>
+              <button
+                onClick={() => setShowDnaEditor(!showDnaEditor)}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/[0.06] border border-white/15 text-white/80 hover:text-white hover:border-purple-400/50 transition-all text-sm font-bold"
+              >
+                <Dna size={15} className={showDnaEditor ? 'text-purple-400 animate-pulse' : ''} />
+                <span>{showDnaEditor ? (locale === 'ru' ? 'Скрыть профиль' : 'Hide') : (locale === 'ru' ? 'Профиль' : 'Profile')}</span>
+              </button>
             )}
           </div>
         </div>
-        <p className="text-[10px] text-white/20 uppercase tracking-[0.4em] font-black">
-          {activeTab === 'new' 
-            ? (locale === 'ru' ? 'СИНТЕЗ МАТРИЦЫ КОНТЕНТА' : 'CONTENT MATRIX SYNTHESIS') 
+        <p className="text-sm text-white/55">
+          {activeTab === 'new'
+            ? (locale === 'ru' ? 'Нажмите на любую тему — ИИ сам соберёт готовый сценарий.' : 'Tap any idea — AI builds the full script automatically.')
             : activeTab === 'archived'
-            ? (locale === 'ru' ? 'ЗАПАС ЗОЛОТЫХ ИДЕЙ' : 'GOLDEN IDEAS VAULT')
-            : (locale === 'ru' ? 'КАТАЛОГ ИСПОЛЬЗОВАННЫХ ИДЕЙ' : 'SPENT IDEAS CATALOGUE')}
+            ? (locale === 'ru' ? 'Ваши отложенные идеи' : 'Your saved ideas')
+            : (locale === 'ru' ? 'Темы, по которым уже создан сценарий' : 'Ideas already turned into scripts')}
         </p>
       </div>
 
@@ -441,11 +377,11 @@ export default function IdeasPage() {
         </div>
       )}
 
-      <div className="flex border-b border-white/5 gap-6">
+      <div className="flex border-b border-white/10 gap-6">
         {tabs.map((tab) => (
-          <button key={tab.id} onClick={() => setActiveTab(tab.id as any)} className={`flex items-center gap-2 py-4 text-[10px] font-black uppercase tracking-widest transition-all relative ${activeTab === tab.id ? 'text-white' : 'text-white/20 hover:text-white/40'}`}>
+          <button key={tab.id} onClick={() => setActiveTab(tab.id as any)} className={`flex items-center gap-2 py-4 text-sm font-bold transition-all relative ${activeTab === tab.id ? 'text-white' : 'text-white/45 hover:text-white/80'}`}>
             {tab.icon} {tab.label}
-            {activeTab === tab.id && <motion.div layoutId="activeTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-purple-500" />}
+            {activeTab === tab.id && <motion.div layoutId="activeTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-purple-400" />}
           </button>
         ))}
       </div>

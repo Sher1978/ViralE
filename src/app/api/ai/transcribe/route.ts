@@ -60,6 +60,8 @@ export async function POST(req: NextRequest) {
 
     const formData = await req.formData();
     const fileUrl = formData.get('fileUrl') as string;
+    const mode = String(formData.get('mode') || 'segments');
+    const langHint = String(formData.get('language') || '').trim();
     let file = formData.get('file') as Blob;
 
     if (fileUrl && !file) {
@@ -73,7 +75,66 @@ export async function POST(req: NextRequest) {
 
     const fileSizeMB = file.size / 1024 / 1024;
     const geminiMime = detectGeminiMime(file.type);
-    console.log(`[Transcribe] Processing ${fileSizeMB.toFixed(1)}MB, type: ${file.type}`);
+    console.log(`[Transcribe] Processing ${fileSizeMB.toFixed(1)}MB, type: ${file.type}, mode: ${mode}`);
+
+    // ── FAST TEXT-ONLY PATH (voice notes for topics, interview, edits) ─────
+    if (mode === 'text') {
+      if (openaiKey && fileSizeMB <= 25) {
+        try {
+          const whisperForm = new FormData();
+          const whisperMime = file.type || geminiMime;
+          const fileName = whisperMime.includes('quicktime') ? 'audio.mov' :
+                           whisperMime.includes('webm') ? 'audio.webm' :
+                           whisperMime.includes('ogg') ? 'audio.ogg' : 'audio.mp4';
+          whisperForm.append('file', new File([file], fileName, { type: whisperMime }));
+          whisperForm.append('model', 'whisper-1');
+          if (langHint === 'ru' || langHint === 'en') {
+            whisperForm.append('language', langHint);
+          }
+          const whisperRes = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${openaiKey}` },
+            body: whisperForm,
+          });
+          if (whisperRes.ok) {
+            const whisperData = await whisperRes.json();
+            const text = String(whisperData.text || '').trim();
+            if (text) {
+              return NextResponse.json({ text, engine: 'whisper' });
+            }
+          }
+        } catch (e: any) {
+          console.warn('[Transcribe] Whisper text mode failed, falling back to Gemini:', e.message);
+        }
+      }
+
+      if (fileSizeMB <= 15) {
+        const aiClient = new GoogleGenAI({ apiKey });
+        const buffer = Buffer.from(await file.arrayBuffer());
+        const base64 = buffer.toString('base64');
+        const models = getCandidateModels('fast', process.env.GEMINI_MODEL);
+        const prompt = `Transcribe this spoken audio verbatim into clean text with proper punctuation. Language hint: ${langHint || 'Russian or English'}. Return ONLY the transcribed text, no quotes, no markdown, no extra comments.`;
+        for (const rawModel of models) {
+          const modelName = normalizeModelName(rawModel);
+          try {
+            const result = await aiClient.models.generateContent({
+              model: modelName,
+              contents: [
+                { text: prompt },
+                { inlineData: { mimeType: geminiMime, data: base64 } },
+              ],
+            });
+            const text = String(result.text || '').trim();
+            if (text) {
+              return NextResponse.json({ text, engine: 'gemini' });
+            }
+          } catch (err: any) {
+            console.warn(`[Transcribe] Gemini text mode ${modelName} failed:`, err.message || err);
+          }
+        }
+      }
+      return NextResponse.json({ error: 'Не удалось распознать речь. Попробуйте ещё раз.' }, { status: 500 });
+    }
 
     // ── PRIMARY PATH: OpenAI Whisper (Fast & Stable, 5-10s) ─────────────────
     if (openaiKey && fileSizeMB <= 25) {
@@ -117,6 +178,7 @@ export async function POST(req: NextRequest) {
           if (finalTranscript.length > 0 || words.length > 0) {
             console.log(`[Transcribe] Whisper success, segments: ${finalTranscript.length}, words: ${words.length}`);
             return NextResponse.json({
+              text: String(whisperData.text || finalTranscript.map((s: any) => s.text).join(' ')).trim(),
               transcript: finalTranscript,
               words,
               durationSec: Number(whisperData.duration) || undefined,
@@ -179,7 +241,11 @@ export async function POST(req: NextRequest) {
             endSec: Number(t.end) || Number(t.start) || 0,
             accent: Boolean(t.accent),
           })).filter((w: any) => w.word.length > 0);
-          return NextResponse.json({ transcript, words });
+          return NextResponse.json({
+            text: transcript.map((t: any) => String(t.text || '').trim()).filter(Boolean).join(' '),
+            transcript,
+            words,
+          });
         }
       } catch (e: any) {
         console.warn('[Transcribe] Gemini Inline exception:', e.message);

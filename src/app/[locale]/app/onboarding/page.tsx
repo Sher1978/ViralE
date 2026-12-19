@@ -1,343 +1,527 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { useTranslations, useLocale } from 'next-intl';
-import { ArrowRight, ChevronLeft, ChevronRight, Fingerprint, Sparkles, Check, Play } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Mic,
+  Sparkles,
+  UserCheck,
+} from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getTrafficData } from '@/lib/analytics/trafficTracker';
+import { VoiceMicButton } from '@/components/ui/VoiceMicButton';
+import type { ExpertProfile } from '@/lib/types/expertProfile';
 
-interface DnaAnswers {
+interface InterviewAnswers {
   sphere: string;
   audience: string;
   painPoint: string;
+  proof: string;
   approach: string;
-  goal: string;
   tone: string;
   advantage: string;
 }
 
 export default function OnboardingPage() {
-  const t = useTranslations('onboarding');
   const common = useTranslations('common');
   const locale = useLocale();
 
-  const [step, setStep] = useState(0); // 0-6: Questions, 7: Summary Review
+  const [step, setStep] = useState(0); // 0..4: Interview, 5: Review, 6: Parsed Portrait
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [answers, setAnswers] = useState<DnaAnswers>({
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [parsedExpert, setParsedExpert] = useState<ExpertProfile | null>(null);
+  const [answers, setAnswers] = useState<InterviewAnswers>({
     sphere: '',
     audience: '',
     painPoint: '',
+    proof: '',
     approach: '',
-    goal: '',
     tone: '',
     advantage: '',
   });
 
-  const questions: { id: keyof DnaAnswers; label: string; placeholder: string; hint: string }[] = [
-    { 
-       id: 'sphere', 
-       label: locale === 'ru' ? '1. Ниша и Сфера' : '1. Niche & Sphere', 
-       placeholder: locale === 'ru' ? 'Напр: Технологии, Лайфстайл, Автомобили, Психология, Финансы...' : 'e.g. Tech, Lifestyle, Cars, Psychology, Finance...',
-       hint: locale === 'ru' ? 'О чем ваш контент в двух словах?' : 'What is your content about in a few words?'
-    },
-    { 
-       id: 'audience', 
-       label: locale === 'ru' ? '2. Ваша Аудитория' : '2. Your Audience', 
-       placeholder: locale === 'ru' ? 'Кто ваши идеальные зрители? Напр: начинающие предприниматели, автолюбители...' : 'Who are your ideal viewers? e.g. beginner entrepreneurs, car enthusiasts...',
-       hint: locale === 'ru' ? 'Опишите их боли, желания и возраст.' : 'Describe their pains, desires, and age.'
-    },
-    { 
-       id: 'painPoint', 
-       label: locale === 'ru' ? '3. Главная Проблема' : '3. Main Problem', 
-       placeholder: locale === 'ru' ? 'Какую проблему решает ваш контент? Почему зрители должны вас смотреть?' : 'What problem does your content solve? Why should they watch you?',
-       hint: locale === 'ru' ? 'С какими ключевыми трудностями сталкивается ваша аудитория?' : 'What key difficulties does your audience face?'
-    },
-    { 
-       id: 'approach', 
-       label: locale === 'ru' ? '4. Секретный Соус' : '4. Secret Sauce', 
-       placeholder: locale === 'ru' ? 'В чем ваша уникальность? Ваш авторский стиль, авторский метод или харизма.' : 'What makes you unique? Your author style, author method, or charisma.',
-       hint: locale === 'ru' ? 'Почему зритель выберет именно вас, а не конкурентов?' : 'Why will the viewer choose you over competitors?'
-    },
-    { 
-       id: 'goal', 
-       label: locale === 'ru' ? '5. Цель Контента' : '5. Content Goal', 
-       placeholder: locale === 'ru' ? 'Продажи услуг, рост лояльности, узнаваемость бренда или большие охваты?' : 'Sales, loyalty, brand awareness, or high reach?',
-       hint: locale === 'ru' ? 'Какой бизнес-результат вы хотите получить от ваших видео?' : 'What business result do you want from your videos?'
-    },
-    { 
-       id: 'tone', 
-       label: locale === 'ru' ? '6. Тон Голоса' : '6. Tone of Voice', 
-       placeholder: locale === 'ru' ? 'Ирония, твердая экспертность, драйв, дружеская беседа?' : 'Irony, expert authority, high drive, friendly talk?',
-       hint: locale === 'ru' ? 'Как вы общаетесь со своим зрителем?' : 'How do you communicate with your audience?'
-    },
-    { 
-       id: 'advantage', 
-       label: locale === 'ru' ? '7. Финальный Оффер' : '7. Final Offer', 
-       placeholder: locale === 'ru' ? 'Какое ваше главное предложение для клиентов? Почему они купят именно у вас?' : 'What is your main offer? Why will they buy from you?',
-       hint: locale === 'ru' ? 'Ваше ключевое конкурентное преимущество.' : 'Your main competitive advantage.'
-    }
-  ];
+  const questions: {
+    id: keyof InterviewAnswers;
+    label: string;
+    question: string;
+    placeholder: string;
+    hint: string;
+  }[] =
+    locale === 'ru'
+      ? [
+          {
+            id: 'sphere',
+            label: '1 из 5 · О вас',
+            question: 'Чем вы занимаетесь и кому помогаете?',
+            placeholder: 'Просто расскажите своими словами: напр. помогаю владельцам студий beauty расти в доходе без выгорания…',
+            hint: 'Можно наговорить голосом, как в голосовом сообщении другу.',
+          },
+          {
+            id: 'painPoint',
+            label: '2 из 5 · Боль клиентов',
+            question: 'С какой главной проблемой или вопросом к вам приходят чаще всего?',
+            placeholder: 'Что клиент говорит дословно? Например: «Снимаю рилсы, а заявок ноль»…',
+            hint: 'Живые фразы клиентов потом превратятся в цепляющие хуки.',
+          },
+          {
+            id: 'proof',
+            label: '3 из 5 · Кейс или история',
+            question: 'Вспомните 1–2 реальных кейса, цифру или свой личный провал.',
+            placeholder: 'Например: клиент за 2 месяца вырос с 300к до 900к, либо история вашей дорогой ошибки…',
+            hint: 'ИИ не будет выдумывать цифры — он возьмёт только то, что вы расскажете.',
+          },
+          {
+            id: 'approach',
+            label: '4 из 5 · Ваш взгляд',
+            question: 'В чём ваша фишка и какой совет конкурентов вас бесит?',
+            placeholder: 'Чем ваш подход отличается? Что на рынке все делают неправильно?',
+            hint: 'Это даст сценариям характер и позицию без банальностей.',
+          },
+          {
+            id: 'advantage',
+            label: '5 из 5 · Тон и призыв',
+            question: 'Как вы обычно общаетесь со зрителем и куда зовёте в конце ролика?',
+            placeholder: 'Например: общаюсь прямо и с иронией; зову писать слово «ПЛАН» за разбором или чеклистом…',
+            hint: 'Если не знаете кодовое слово — просто пропустите, ИИ предложит сам.',
+          },
+        ]
+      : [
+          {
+            id: 'sphere',
+            label: '1 of 5 · About you',
+            question: 'What do you do and who do you help?',
+            placeholder: 'Tell in your own words: e.g. I help small studio owners grow revenue without burnout...',
+            hint: 'Feel free to hit the mic and talk like a voice note.',
+          },
+          {
+            id: 'painPoint',
+            label: '2 of 5 · Client pain',
+            question: 'What main problem or question do clients bring to you most often?',
+            placeholder: 'What do they literally say? E.g.: “I post reels every week and get zero leads”...',
+            hint: 'Real client words become high-retention hooks.',
+          },
+          {
+            id: 'proof',
+            label: '3 of 5 · Proof & story',
+            question: 'Share 1–2 real client results, numbers, or a personal failure.',
+            placeholder: 'E.g.: doubled inquiries in 6 weeks, or a costly mistake you learned from...',
+            hint: 'AI only uses facts you provide — no made-up statistics.',
+          },
+          {
+            id: 'approach',
+            label: '4 of 5 · Your take',
+            question: 'What makes your method different, or what common advice do you disagree with?',
+            placeholder: 'What does everyone in your niche get wrong?',
+            hint: 'This gives your scripts a recognizable point of view.',
+          },
+          {
+            id: 'advantage',
+            label: '5 of 5 · Voice & CTA',
+            question: 'How do you usually speak on camera, and where do you invite viewers at the end?',
+            placeholder: 'E.g.: direct, friendly, light humor; ask to comment “PLAN” for a free guide...',
+            hint: 'You can skip the CTA if you are not sure yet.',
+          },
+        ];
 
   const currentQuestion = questions[step];
+  const isSummaryStep = step === questions.length;
+  const isDoneStep = step === questions.length + 1;
 
   const handleTextChange = (value: string) => {
     if (step < questions.length) {
-      setAnswers(prev => ({
+      setVoiceError(null);
+      setAnswers((prev) => ({
         ...prev,
-        [currentQuestion.id]: value
+        [currentQuestion.id]: value,
+      }));
+    }
+  };
+
+  const handleVoiceAppend = (text: string) => {
+    setVoiceError(null);
+    if (step < questions.length) {
+      setAnswers((prev) => ({
+        ...prev,
+        [currentQuestion.id]: prev[currentQuestion.id].trim()
+          ? `${prev[currentQuestion.id].trim()} ${text}`
+          : text,
       }));
     }
   };
 
   const goNext = () => {
-    if (step < questions.length) {
-      setStep(s => s + 1);
-    }
+    if (step < questions.length) setStep((s) => s + 1);
   };
 
   const goBack = () => {
-    if (step > 0) {
-      setStep(s => s - 1);
-    }
+    if (step > 0 && step <= questions.length) setStep((s) => s - 1);
   };
 
-  const handleSkip = () => {
+  const handleSkipAll = () => {
     const glob = typeof globalThis !== 'undefined' ? (globalThis as any) : null;
-    const skipWarningText = locale === 'ru'
-      ? 'Без ДНК стиль ваших видео и текстов будет стандартным. Мы рекомендуем заполнить её позже в профиле. Пропустить?'
-      : 'Without brand DNA, your scripts and videos will use default settings. We recommend calibrating it later. Skip?';
-
-    if (glob && glob.confirm && glob.confirm(skipWarningText)) {
+    const msg =
+      locale === 'ru'
+        ? 'Без интервью стиль сценариев будет универсальным. Вы всегда сможете пройти его позже. Пропустить?'
+        : 'Without the interview, scripts will use a general style. You can complete it anytime later. Skip?';
+    if (glob?.confirm && glob.confirm(msg)) {
       setIsSubmitting(true);
       const trafficData = getTrafficData();
       fetch('/api/onboarding', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ locale, trafficData })
-      }).then(res => {
-        if (res.ok) (globalThis as any).window.location.href = `/${locale}/app/ideas`;
-        else (globalThis as any).alert?.('Error skipping DNA');
-      }).finally(() => setIsSubmitting(false));
+        body: JSON.stringify({ locale, trafficData }),
+      })
+        .then((res) => {
+          if (res.ok) (globalThis as any).window.location.href = `/${locale}/app/ideas`;
+        })
+        .finally(() => setIsSubmitting(false));
     }
   };
 
   const handleSubmit = async () => {
     setIsSubmitting(true);
+    setVoiceError(null);
     try {
       const trafficData = getTrafficData();
-      // 1. Submit answers and trafficData to onboarding API
-      const response = await fetch('/api/onboarding', {
+      // Map interview into both legacy DNA fields and rich raw transcript for ExpertProfile v2
+      const legacyAnswers = {
+        sphere: answers.sphere,
+        audience: answers.sphere,
+        painPoint: answers.painPoint,
+        approach: [answers.approach, answers.proof].filter(Boolean).join('\n\n'),
+        goal: answers.advantage,
+        tone: answers.advantage,
+        advantage: answers.advantage,
+      };
+
+      const fullTranscript = [
+        answers.sphere && `НИША И АУДИТОРИЯ:\n${answers.sphere}`,
+        answers.painPoint && `ГЛАВНЫЕ БОЛИ И ЦИТАТЫ КЛИЕНТОВ:\n${answers.painPoint}`,
+        answers.proof && `КЕЙСЫ, ЦИФРЫ И ЛИЧНЫЕ ИСТОРИИ (PROOF BANK):\n${answers.proof}`,
+        answers.approach && `АВТОРСКИЙ ПОДХОД И С ЧЕМ БОРЕТСЯ:\n${answers.approach}`,
+        answers.advantage && `ТОН ГОЛОСА, ОФФЕР И КОДОВОЕ СЛОВО:\n${answers.advantage}`,
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
+      // 1. Complete onboarding (preserves welcome bonus, cookie, Telegram notification)
+      const onboardingPromise = fetch('/api/onboarding', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          answers,
+          answers: legacyAnswers,
           trafficData,
-          locale
-        })
+          locale,
+        }),
       });
-      
-      if (response.ok) {
-        (globalThis as any).window.location.href = `/${locale}/app/ideas`;
+
+      // 2. Simultaneously parse interview into structured ExpertProfile v2
+      const parsePromise =
+        fullTranscript.length >= 20
+          ? fetch('/api/experts/parse', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ rawText: fullTranscript, mode: 'merge' }),
+            })
+              .then((r) => (r.ok ? r.json() : null))
+              .catch(() => null)
+          : Promise.resolve(null);
+
+      const [onboardingRes, parseData] = await Promise.all([onboardingPromise, parsePromise]);
+
+      if (!onboardingRes.ok) {
+        const errorData = await onboardingRes.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to finalize onboarding');
+      }
+
+      if (parseData?.expert) {
+        setParsedExpert(parseData.expert);
+        setStep(questions.length + 1);
       } else {
-        const errorData = await response.json();
-        (globalThis as any).alert?.(`Error: ${errorData.error || 'Failed to finalize onboarding'}`);
+        (globalThis as any).window.location.href = `/${locale}/app/ideas`;
       }
     } catch (err: any) {
-      console.error('Finalize onboarding failed:', err);
-      (globalThis as any).alert?.(`System Error: ${err.message || 'Check your connection'}`);
+      setVoiceError(err?.message || (locale === 'ru' ? 'Ошибка сохранения' : 'Save error'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const percent = step === questions.length ? 100 : Math.round(((step + 1) / questions.length) * 100);
+  const percent =
+    step >= questions.length ? 100 : Math.round(((step + 1) / questions.length) * 100);
 
   return (
     <div className="flex flex-col min-h-screen py-6 px-4 md:px-8 space-y-6 animate-fade-in justify-center max-w-2xl mx-auto">
-      {/* Header Info */}
+      {/* Header */}
       <div className="flex items-center justify-between border-b border-white/5 pb-4 shrink-0">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-purple-600/20 to-blue-600/20 border border-purple-500/20 flex items-center justify-center shadow-[0_0_30px_rgba(168,85,247,0.15)]">
-            <Fingerprint className="w-5 h-5 text-purple-400" />
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-purple-600/20 to-cyan-500/20 border border-purple-500/30 flex items-center justify-center shadow-[0_0_30px_rgba(168,85,247,0.2)]">
+            {isDoneStep ? (
+              <UserCheck className="w-5 h-5 text-emerald-400" />
+            ) : (
+              <Mic className="w-5 h-5 text-purple-300" />
+            )}
           </div>
           <div>
-            <h1 className="text-sm font-black uppercase tracking-[0.2em] text-white">
-              {locale === 'ru' ? 'Калибровка ДНК' : 'DNA Calibration'}
+            <h1 className="text-base font-black text-white">
+              {locale === 'ru' ? 'Короткое интервью (1 раз)' : 'Quick Interview (Once)'}
             </h1>
-            <p className="text-[9px] text-white/40 font-bold uppercase tracking-widest leading-none mt-1 animate-pulse">
-              {step === questions.length 
-                ? (locale === 'ru' ? 'Финальный обзор' : 'Final Review')
-                : (locale === 'ru' ? `Вопрос ${step + 1} из ${questions.length}` : `Question ${step + 1} of ${questions.length}`)}
+            <p className="text-xs text-white/60 font-semibold leading-none mt-1">
+              {isDoneStep
+                ? locale === 'ru'
+                  ? 'Портрет эксперта готов'
+                  : 'Expert portrait ready'
+                : isSummaryStep
+                  ? locale === 'ru'
+                    ? 'Проверьте перед сборкой портрета'
+                    : 'Review before building portrait'
+                  : currentQuestion.label}
             </p>
           </div>
         </div>
 
-        {step < questions.length && (
+        {!isSummaryStep && !isDoneStep && (
           <button
-            onClick={handleSkip}
-            className="text-[9px] font-black uppercase tracking-widest text-white/30 hover:text-white/60 transition-colors"
+            onClick={handleSkipAll}
+            className="text-sm font-semibold text-white/50 hover:text-white transition-colors"
           >
-            {locale === 'ru' ? 'Пропустить пока' : 'Skip for now'}
+            {locale === 'ru' ? 'Пропустить' : 'Skip'}
           </button>
         )}
       </div>
 
-      {/* Sleek Progress Bar */}
-      <div className="w-full h-1 bg-white/5 rounded-full overflow-hidden relative shrink-0">
+      {/* Progress Bar */}
+      <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden relative shrink-0">
         <motion.div
-          initial={{ width: '0%' }}
           animate={{ width: `${percent}%` }}
           transition={{ duration: 0.4, ease: 'easeInOut' }}
-          className="h-full bg-gradient-to-r from-purple-500 to-blue-500 shadow-[0_0_15px_rgba(168,85,247,0.5)]"
+          className="h-full bg-gradient-to-r from-purple-500 via-fuchsia-500 to-cyan-400 shadow-[0_0_15px_rgba(168,85,247,0.5)]"
         />
       </div>
 
-      {/* Main wizard cards container */}
-      <div className="flex-1 flex flex-col justify-center min-h-[360px]">
+      {/* Content */}
+      <div className="flex-1 flex flex-col justify-center min-h-[380px]">
         <AnimatePresence mode="wait">
           {step < questions.length ? (
             <motion.div
-              key={`question-${step}`}
-              initial={{ opacity: 0, x: 20 }}
+              key={`q-${step}`}
+              initial={{ opacity: 0, x: 18 }}
               animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
+              exit={{ opacity: 0, x: -18 }}
               transition={{ duration: 0.25 }}
-              className="space-y-6"
+              className="space-y-5"
             >
-              <div className="space-y-2">
-                <h2 className="text-xl md:text-2xl font-black italic uppercase text-white tracking-tight flex items-center gap-2">
-                  <Sparkles size={18} className="text-purple-400 animate-pulse" />
-                  {currentQuestion.label}
+              <div className="space-y-2.5">
+                <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-snug">
+                  {currentQuestion.question}
                 </h2>
-                <p className="text-[11px] text-white/40 font-bold uppercase tracking-wider pl-6">
-                  {currentQuestion.hint}
-                </p>
+                <p className="text-sm sm:text-base text-white/60 leading-relaxed">{currentQuestion.hint}</p>
               </div>
 
               <div className="relative group">
-                <div className="absolute -inset-0.5 rounded-[2rem] bg-gradient-to-r from-purple-500/20 to-blue-500/20 opacity-30 blur-lg group-focus-within:opacity-100 transition-opacity" />
+                <div className="absolute -inset-0.5 rounded-[2rem] bg-gradient-to-r from-purple-500/20 to-cyan-500/20 opacity-40 blur-lg group-focus-within:opacity-100 transition-opacity" />
                 <textarea
                   autoFocus
                   value={answers[currentQuestion.id]}
-                  onChange={e => handleTextChange((e.target as any).value)}
+                  onChange={(e) => handleTextChange((e.target as any).value)}
                   placeholder={currentQuestion.placeholder}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                      goNext();
-                    }
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) goNext();
                   }}
-                  className="w-full min-h-[180px] bg-black/40 border border-white/10 rounded-[2rem] p-5 text-sm leading-relaxed text-white placeholder:text-white/10 focus:outline-none focus:ring-1 focus:ring-purple-500/50 resize-none font-medium backdrop-blur-xl relative z-10 transition-all"
+                  className="w-full min-h-[190px] bg-[#06091A]/90 border border-white/15 rounded-[2rem] p-5 pr-6 pb-20 text-base sm:text-lg leading-relaxed text-white placeholder:text-white/30 focus:outline-none focus:ring-1 focus:ring-purple-400/60 resize-none font-medium relative z-10"
                 />
+                <div className="absolute left-5 bottom-4 right-5 flex items-center justify-between z-20">
+                  <VoiceMicButton
+                    locale={locale}
+                    size="lg"
+                    label={locale === 'ru' ? 'Ответить голосом' : 'Speak answer'}
+                    recordingLabel={locale === 'ru' ? 'Запись' : 'Rec'}
+                    onTranscript={handleVoiceAppend}
+                    onError={(msg) => setVoiceError(msg)}
+                  />
+                  <span className="text-xs text-white/45 font-medium hidden sm:inline">
+                    {locale === 'ru' ? 'или просто печатайте' : 'or type freely'}
+                  </span>
+                </div>
               </div>
 
-              <p className="text-[8px] text-white/20 font-black uppercase tracking-widest text-right pl-1">
-                {locale === 'ru' ? 'Ctrl + Enter для перехода' : 'Ctrl + Enter to proceed'}
-              </p>
+              {voiceError && (
+                <p className="text-xs text-red-300 px-2">{voiceError}</p>
+              )}
             </motion.div>
-          ) : (
+          ) : isSummaryStep ? (
             <motion.div
-              key="summary-screen"
+              key="summary"
               initial={{ opacity: 0, scale: 0.98 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.3 }}
-              className="space-y-6"
+              className="space-y-5"
             >
-              <div className="text-center space-y-2 py-2">
-                <h2 className="text-2xl font-black italic uppercase text-white tracking-tighter">
-                  {locale === 'ru' ? 'КАЛИБРОВКА ЗАВЕРШЕНА' : 'CALIBRATION COMPLETE'}
+              <div className="text-center space-y-1.5">
+                <h2 className="text-2xl font-black text-white">
+                  {locale === 'ru' ? 'Отлично! Превращаю в ваш портрет?' : 'Ready to build your portrait?'}
                 </h2>
-                <p className="text-[10px] text-white/30 font-black uppercase tracking-widest">
-                  {locale === 'ru' 
-                    ? 'Проверьте ваши ответы перед синтезом ДНК бренда' 
-                    : 'Verify your answers before synthesizing brand DNA'}
+                <p className="text-xs text-white/50">
+                  {locale === 'ru'
+                    ? 'ИИ сам структурирует ваши ответы в базу фактов, стиль речи и оффер. Дальше вам не придётся заполнять формы.'
+                    : 'AI will organize your answers into facts, voice style, and offer automatically.'}
                 </p>
               </div>
 
-              <div className="grid gap-3 max-h-[380px] overflow-y-auto custom-scrollbar pr-1">
+              <div className="grid gap-2.5 max-h-[340px] overflow-y-auto pr-1">
                 {questions.map((q, idx) => (
                   <button
                     key={q.id}
                     onClick={() => setStep(idx)}
-                    className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 hover:border-purple-500/30 hover:bg-white/[0.04] text-left transition-all group relative overflow-hidden"
+                    className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 hover:border-purple-400/40 text-left transition-all"
                   >
-                    <div className="absolute inset-0 bg-gradient-to-r from-purple-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                    <p className="text-[9px] font-black uppercase tracking-widest text-purple-400/60 leading-none mb-2">
-                      {q.label}
+                    <p className="text-xs font-bold text-purple-300 mb-1">
+                      {q.question}
                     </p>
-                    <p className="text-xs text-white/80 line-clamp-2 leading-relaxed font-medium">
-                      {answers[q.id] || (locale === 'ru' ? 'Не заполнено (будут использованы настройки по умолчанию)' : 'Not filled (default settings will be used)')}
+                    <p className="text-sm text-white/85 line-clamp-2">
+                      {answers[q.id] || (locale === 'ru' ? 'Пропущено (нажмите, чтобы добавить)' : 'Skipped (tap to add)')}
                     </p>
                   </button>
                 ))}
+              </div>
+
+              {voiceError && <p className="text-xs text-red-300">{voiceError}</p>}
+            </motion.div>
+          ) : (
+            <motion.div
+              key="parsed-done"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="space-y-5"
+            >
+              <div className="text-center space-y-2">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-xs font-bold">
+                  <CheckCircle2 size={15} />
+                  <span>
+                    {locale === 'ru'
+                      ? `Портрет собран (${parsedExpert?.completeness_score || 0}%)`
+                      : `Portrait ready (${parsedExpert?.completeness_score || 0}%)`}
+                  </span>
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-black text-white">
+                  {locale === 'ru' ? 'Вот как я вас понял' : 'Here is what I learned about you'}
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="p-5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
+                  <p className="text-xs font-bold text-cyan-400">
+                    {locale === 'ru' ? 'Ниша' : 'Niche'}
+                  </p>
+                  <p className="text-sm text-white/95 leading-relaxed">
+                    {parsedExpert?.niche || (locale === 'ru' ? 'Определится по темам' : 'Will adapt to topics')}
+                  </p>
+                </div>
+                <div className="p-5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
+                  <p className="text-xs font-bold text-purple-300">
+                    {locale === 'ru' ? 'Тон и стиль' : 'Voice & Tone'}
+                  </p>
+                  <p className="text-sm text-white/95 leading-relaxed">
+                    {parsedExpert?.voice_profile?.tone || parsedExpert?.voice_profile?.speakingStyle || (locale === 'ru' ? 'Живой разговорный' : 'Natural conversational')}
+                  </p>
+                </div>
+                <div className="p-5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
+                  <p className="text-xs font-bold text-amber-300">
+                    {locale === 'ru' ? 'База фактов' : 'Proof Bank'}
+                  </p>
+                  <p className="text-sm text-white/95 leading-relaxed">
+                    {parsedExpert?.proof_bank?.length
+                      ? parsedExpert.proof_bank.map((p) => p.title || p.metricOrDetail).slice(0, 2).join(' · ')
+                      : locale === 'ru'
+                        ? 'Добавим по ходу работы'
+                        : 'Will expand as you create'}
+                  </p>
+                </div>
+                <div className="p-5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
+                  <p className="text-xs font-bold text-emerald-300">
+                    {locale === 'ru' ? 'Призыв (CTA)' : 'Offer / CTA'}
+                  </p>
+                  <p className="text-sm text-white/95 leading-relaxed">
+                    {parsedExpert?.offer?.keywordCta || parsedExpert?.offer?.leadMagnet || parsedExpert?.offer?.mainProduct || (locale === 'ru' ? 'Мягкое вовлечение' : 'Soft engagement')}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    (globalThis as any).window.location.href = `/${locale}/app/reels-studio`;
+                  }}
+                  className="flex-1 py-4 rounded-2xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-cyan-500 text-white font-black text-base flex items-center justify-center gap-2 shadow-xl"
+                >
+                  <Sparkles size={18} />
+                  <span>{locale === 'ru' ? 'Создать первый Reels' : 'Create my first Reel'}</span>
+                  <ArrowRight size={17} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    (globalThis as any).window.location.href = `/${locale}/app/ideas`;
+                  }}
+                  className="px-6 py-4 rounded-2xl bg-white/[0.06] hover:bg-white/12 border border-white/15 text-white font-bold text-sm"
+                >
+                  {locale === 'ru' ? 'Банк идей' : 'Idea bank'}
+                </button>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
 
-      {/* Navigation Buttons */}
-      <div className="flex gap-4 shrink-0 pt-4 border-t border-white/5">
-        {step > 0 && (
-          <button
-            onClick={goBack}
-            className="flex items-center justify-center gap-1.5 px-6 py-4 rounded-[1.5rem] bg-white/5 border border-white/10 text-white/60 hover:text-white font-black uppercase tracking-widest text-[10px] transition-all"
-          >
-            <ChevronLeft size={14} />
-            {common('back')}
-          </button>
-        )}
+      {/* Footer Nav */}
+      {!isDoneStep && (
+        <div className="flex gap-3 shrink-0 pt-4 border-t border-white/5">
+          {step > 0 && (
+            <button
+              onClick={goBack}
+              disabled={isSubmitting}
+              className="flex items-center justify-center gap-1.5 px-5 py-4 rounded-2xl bg-white/[0.06] border border-white/15 text-white/75 hover:text-white font-bold text-sm transition-all"
+            >
+              <ChevronLeft size={14} />
+              {common('back')}
+            </button>
+          )}
 
-        {step < questions.length ? (
-          <button
-            onClick={goNext}
-            className="flex-1 flex items-center justify-center gap-1.5 py-4 rounded-[1.5rem] bg-gradient-to-r from-purple-600 to-blue-600 text-white font-black uppercase tracking-widest text-[10px] shadow-lg shadow-purple-500/10 transition-all hover:scale-[1.01] active:scale-95"
-          >
-            {common('next')}
-            <ChevronRight size={14} />
-          </button>
-        ) : (
-          <button
-            onClick={handleSubmit}
-            disabled={isSubmitting}
-            className="flex-1 flex items-center justify-center gap-2 py-4 rounded-[1.5rem] bg-gradient-to-r from-purple-600 to-blue-600 text-white font-black uppercase tracking-widest text-[10px] shadow-lg shadow-purple-500/20 transition-all hover:scale-[1.01] active:scale-95 disabled:opacity-40"
-          >
-            {isSubmitting ? (
-              <span className="animate-pulse">{locale === 'ru' ? 'СИНТЕЗ ДНК...' : 'SYNTHESIZING DNA...'}</span>
-            ) : (
-              <>
-                <Sparkles size={14} />
-                <span>{locale === 'ru' ? 'ЗАПУСТИТЬ VIRAL ENGINE' : 'LAUNCH VIRAL ENGINE'}</span>
-              </>
-            )}
-          </button>
-        )}
-      </div>
-
-      {step === 0 && (
-        <div className="text-center pt-2 shrink-0">
-          <p className="text-[9px] text-white/20 font-bold uppercase tracking-wider">
-            {t('alreadyHaveAccount')}? {' '}
-            <Link href={`/${locale}/auth`} className="text-purple-400 hover:text-purple-300 transition-colors underline">
-              {t('signInHere')}
-            </Link>
-          </p>
+          {step < questions.length ? (
+            <button
+              onClick={goNext}
+              className="flex-1 flex items-center justify-center gap-2 py-4 rounded-2xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white font-black text-base shadow-lg transition-all hover:brightness-110 active:scale-[0.99]"
+            >
+              <span>{step === questions.length - 1 ? (locale === 'ru' ? 'К обзору' : 'Review') : common('next')}</span>
+              <ChevronRight size={18} />
+            </button>
+          ) : (
+            <button
+              onClick={handleSubmit}
+              disabled={isSubmitting}
+              className="flex-1 flex items-center justify-center gap-2 py-4 rounded-2xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-cyan-500 text-white font-black text-base shadow-xl disabled:opacity-50"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 size={18} className="animate-spin" />
+                  <span>{locale === 'ru' ? 'Собираю портрет…' : 'Building portrait...'}</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles size={18} />
+                  <span>{locale === 'ru' ? 'Собрать портрет и продолжить' : 'Build portrait & continue'}</span>
+                </>
+              )}
+            </button>
+          )}
         </div>
       )}
-
-      <style jsx>{`
-        .custom-scrollbar::-webkit-scrollbar {
-          width: 2px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-track {
-          background: rgba(255, 255, 255, 0.01);
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-          background: rgba(168, 85, 247, 0.2);
-          border-radius: 20px;
-        }
-      `}</style>
     </div>
   );
 }

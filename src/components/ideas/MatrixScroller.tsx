@@ -36,47 +36,41 @@ export default function MatrixScroller({ title, subtitle, ideas, onToScript, onT
 
   return (
     <div className="space-y-4 py-2 overflow-visible">
-      <div className="flex items-center justify-between px-1">
+      <div className="flex items-center justify-between px-1 gap-3">
         <div className="space-y-0.5">
-          <h3 className="text-sm font-black uppercase tracking-tighter text-white">
+          <h3 className="text-lg sm:text-xl font-black tracking-tight text-white">
             {title}
           </h3>
           {subtitle && (
-            <p className="text-[9px] font-bold uppercase tracking-widest text-white/30">
+            <p className="text-xs font-medium text-white/50">
               {subtitle}
             </p>
           )}
         </div>
-        <div className="flex items-center gap-4">
-          <InfoTooltip 
-            content={locale === 'ru' ? "Сгенерировать свежие идеи для этой категории" : "Force regenerate ideas for this category"}
+        <div className="flex items-center gap-3">
+          <InfoTooltip
+            content={locale === 'ru' ? 'Сгенерировать свежие идеи для этой категории' : 'Regenerate ideas for this category'}
             position="bottom"
           >
-            <button 
+            <button
               onClick={(e) => {
                 e.stopPropagation();
                 handleRefresh();
               }}
               disabled={isRefreshing}
-              className={`p-2.5 rounded-xl border transition-all duration-300 flex items-center justify-center min-w-[32px] min-h-[32px] ${
-                isRefreshing 
-                  ? 'bg-purple-500/20 border-purple-500/40 text-purple-400' 
-                  : 'bg-white/5 border-white/10 text-white/40 hover:text-purple-400 hover:bg-purple-500/10 active:scale-90'
+              className={`p-2.5 rounded-xl border transition-all duration-300 flex items-center justify-center min-w-[40px] min-h-[40px] ${
+                isRefreshing
+                  ? 'bg-purple-500/20 border-purple-500/40 text-purple-300'
+                  : 'bg-white/5 border-white/15 text-white/60 hover:text-white hover:bg-purple-500/15 active:scale-90'
               }`}
             >
               {isRefreshing ? (
-                <Loader2 size={14} className="animate-spin" />
+                <Loader2 size={16} className="animate-spin" />
               ) : (
-                <RefreshCw size={14} className="transition-transform duration-500" />
+                <RefreshCw size={16} className="transition-transform duration-500" />
               )}
             </button>
           </InfoTooltip>
-          {!isEmpty && (
-            <button className="flex items-center gap-1 text-[9px] font-black uppercase tracking-widest text-white/20 hover:text-white/40 transition-colors">
-              {locale === 'ru' ? 'ВСЕ' : 'ALL'}
-              <ChevronRight size={12} />
-            </button>
-          )}
         </div>
       </div>
 
@@ -99,7 +93,7 @@ export default function MatrixScroller({ title, subtitle, ideas, onToScript, onT
             ))
           ) : (
             ideas.map((idea, i) => (
-              <div key={idea.id || i} className="shrink-0 w-[280px] snap-start">
+              <div key={idea.id || i} className="shrink-0 w-[305px] sm:w-[335px] snap-start">
                 <IdeaCard
                   idea={idea}
                   index={i}

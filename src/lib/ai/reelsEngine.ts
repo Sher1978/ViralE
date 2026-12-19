@@ -36,6 +36,28 @@ export interface CriticReport {
   wasPolished: boolean;
 }
 
+export interface AutoDirectorPlan {
+  huntStage: HuntStage;
+  angleCell: AngleCell;
+  templateId: string;
+  templateName: string;
+  templateCategory: string;
+  durationSec: 15 | 30 | 45 | 60;
+  reason: string;
+  profileHighlights: string[];
+}
+
+export type ReelsProgressEvent =
+  | { stage: 'profile'; message: string; highlights: string[]; completeness: number }
+  | { stage: 'strategy'; plan: AutoDirectorPlan }
+  | { stage: 'hooks'; hooks: Array<{ angle: string; text: string }>; selectedHook: string }
+  | { stage: 'draft'; title: string; wordCount: number; estimatedSec: number }
+  | { stage: 'critic'; critic: CriticReport; stopHits: string[] }
+  | { stage: 'polish'; message: string; newScore: number }
+  | { stage: 'saving'; message: string }
+  | { stage: 'done'; script: GeneratedReelsScript; projectId?: string | null; versionId?: string | null; creditsCharged: number; strategy: AutoDirectorPlan }
+  | { stage: 'error'; error: string; code?: string };
+
 export interface GeneratedReelsScript {
   title: string;
   hookVariants: Array<{
@@ -55,6 +77,8 @@ export interface GeneratedReelsScript {
   huntStage: HuntStage;
   angleCell: AngleCell;
   templateName: string;
+  templateId?: string;
+  strategyReason?: string;
 }
 
 function getHuntMeta(stage: HuntStage) {
@@ -109,11 +133,185 @@ async function callGeminiJson<T>(
   throw lastError || new Error('AI failed to return valid JSON');
 }
 
-export async function generateReelsScript(
+export function extractProfileHighlights(expert: ExpertProfile, locale = 'ru'): string[] {
+  const highlights: string[] = [];
+  if (expert.niche) {
+    highlights.push(locale === 'en' ? `Niche: ${expert.niche}` : `Ниша: ${expert.niche}`);
+  }
+  const firstProof = expert.proof_bank?.find((p) => p.title || p.metricOrDetail);
+  if (firstProof) {
+    const label = firstProof.title || firstProof.metricOrDetail;
+    highlights.push(locale === 'en' ? `Proof: ${label}` : `Факт/кейс: ${label}`);
+  }
+  if (expert.voice_profile?.tone) {
+    highlights.push(locale === 'en' ? `Tone: ${expert.voice_profile.tone}` : `Тон: ${expert.voice_profile.tone}`);
+  }
+  if (expert.offer?.leadMagnet || expert.offer?.keywordCta) {
+    const target = expert.offer.keywordCta
+      ? `${expert.offer.leadMagnet || 'CTA'} («${expert.offer.keywordCta}»)`
+      : expert.offer.leadMagnet;
+    highlights.push(locale === 'en' ? `CTA: ${target}` : `Оффер: ${target}`);
+  }
+  if (highlights.length === 0) {
+    highlights.push(
+      locale === 'en'
+        ? 'Smart universal speaker style (complete interview to personalize)'
+        : 'Универсальный живой стиль (пройдите интервью для точной настройки)'
+    );
+  }
+  return highlights.slice(0, 4);
+}
+
+export async function selectOptimalStrategy(
+  topic: string,
+  expert: ExpertProfile,
+  templates: ScriptTemplate[],
+  overrides: {
+    huntStage?: HuntStage | null;
+    angleCell?: AngleCell | null;
+    templateId?: string | null;
+    durationSec?: 15 | 30 | 45 | 60 | null;
+  },
+  apiKey: string,
+  locale = 'ru'
+): Promise<AutoDirectorPlan> {
+  const pool = templates.length > 0 ? templates : SYSTEM_SCRIPT_TEMPLATES;
+  const highlights = extractProfileHighlights(expert, locale);
+
+  // Fast fallback if all parameters are already overridden by user
+  if (
+    overrides.huntStage &&
+    overrides.angleCell &&
+    overrides.templateId &&
+    overrides.durationSec
+  ) {
+    const tpl = pool.find((t) => t.id === overrides.templateId || t.slug === overrides.templateId) || pool[0];
+    return {
+      huntStage: overrides.huntStage,
+      angleCell: overrides.angleCell,
+      templateId: tpl.id,
+      templateName: tpl.name,
+      templateCategory: tpl.category,
+      durationSec: overrides.durationSec,
+      reason:
+        locale === 'en'
+          ? 'Using your selected strategy parameters.'
+          : 'Использую выбранные вами настройки подачи.',
+      profileHighlights: highlights,
+    };
+  }
+
+  const languageName = locale === 'en' ? 'English' : 'Russian';
+  const expertContext = buildExpertContextString(expert);
+  const templateList = pool
+    .map((t) => `- id: "${t.id}" | name: "${t.name}" | category: ${t.category} | hunt: [${(t.recommended_hunt_stages || []).join(',')}] | ${t.description}`)
+    .join('\n');
+
+  const prompt = `Ты — креативный директор Reels. Подбери ЛУЧШУЮ связку координат для ролика по теме клиента на языке ${languageName}.
+НЕ спрашивай клиента — выбери сам самую сильную и виральную комбинацию!
+
+ТЕМА РОЛИКА: "${topic}"
+
+${expertContext}
+
+УЖЕ ЗАФИКСИРОВАННЫЕ ПОЛЬЗОВАТЕЛЕМ ПАРАМЕТРЫ (НЕ МЕНЯЙ ИХ, если указаны):
+- huntStage: ${overrides.huntStage ?? 'выбери сам'}
+- angleCell: ${overrides.angleCell ?? 'выбери сам'}
+- templateId: ${overrides.templateId ?? 'выбери сам'}
+- durationSec: ${overrides.durationSec ?? 'выбери сам'}
+
+СТУПЕНИ ХАНТА (1..5):
+${HUNT_STAGES.map((h) => `${h.stage}: ${h.title} — ${h.goal}`).join('\n')}
+
+МАТРИЦА УГЛОВ ТРИЗ 3x3 (допустимые id):
+${ANGLE_MATRIX_CELLS.map((a) => `- "${a.id}": ${a.levelLabel} × ${a.timeLabel} — ${a.hint}`).join('\n')}
+
+ДОСТУПНЫЕ ШАБЛОНЫ:
+${templateList}
+
+ДЛИТЕЛЬНОСТЬ: одно из значений 15, 30, 45, 60 (обычно 30 или 45 для разговорного экспертного Reels).
+
+Верни СТРОГО валидный JSON:
+{
+  "huntStage": 2,
+  "angleCell": "system_present",
+  "templateId": "${pool[0].id}",
+  "durationSec": 45,
+  "reason": "Одно короткое живое предложение (до 110 символов), почему выбрана именно эта связка под тему."
+}`;
+
+  try {
+    const raw = await callGeminiJson<any>(apiKey, 'fast', prompt, 0.35);
+    const parsedHunt = Number(raw?.huntStage);
+    const huntStage: HuntStage =
+      overrides.huntStage ||
+      ((parsedHunt >= 1 && parsedHunt <= 5 ? parsedHunt : 2) as HuntStage);
+
+    const angleCandidate = String(raw?.angleCell || '') as AngleCell;
+    const angleCell: AngleCell =
+      overrides.angleCell ||
+      (ANGLE_MATRIX_CELLS.some((c) => c.id === angleCandidate) ? angleCandidate : 'system_present');
+
+    const tpl =
+      (overrides.templateId
+        ? pool.find((t) => t.id === overrides.templateId || t.slug === overrides.templateId)
+        : pool.find((t) => t.id === raw?.templateId || t.slug === raw?.templateId)) ||
+      pool.find((t) => t.recommended_hunt_stages?.includes(huntStage)) ||
+      pool[0];
+
+    const parsedDur = Number(raw?.durationSec);
+    const durationSec: 15 | 30 | 45 | 60 =
+      overrides.durationSec ||
+      (([15, 30, 45, 60].includes(parsedDur) ? parsedDur : 45) as 15 | 30 | 45 | 60);
+
+    const reason =
+      String(raw?.reason || '').trim().slice(0, 180) ||
+      (locale === 'en'
+        ? `Picked ${tpl.name} for Stage ${huntStage} to maximize retention.`
+        : `Взял «${tpl.name}» для ступени «${getHuntMeta(huntStage).shortLabel}» — сильнее цепляет под эту тему.`);
+
+    return {
+      huntStage,
+      angleCell,
+      templateId: tpl.id,
+      templateName: tpl.name,
+      templateCategory: tpl.category,
+      durationSec,
+      reason,
+      profileHighlights: highlights,
+    };
+  } catch (err) {
+    console.warn('[ReelsEngine] Auto-Director fallback used:', err);
+    const huntStage: HuntStage = overrides.huntStage || 2;
+    const angleCell: AngleCell = overrides.angleCell || 'system_present';
+    const tpl =
+      (overrides.templateId ? pool.find((t) => t.id === overrides.templateId) : null) ||
+      pool.find((t) => t.recommended_hunt_stages?.includes(huntStage)) ||
+      pool[0];
+    const durationSec: 15 | 30 | 45 | 60 = overrides.durationSec || 45;
+    return {
+      huntStage,
+      angleCell,
+      templateId: tpl.id,
+      templateName: tpl.name,
+      templateCategory: tpl.category,
+      durationSec,
+      reason:
+        locale === 'en'
+          ? `Defaulted to Stage ${huntStage} + ${tpl.name} for strong hook velocity.`
+          : `Выбрал «${getHuntMeta(huntStage).shortLabel}» и формат «${tpl.name}» для сильного удержания.`,
+      profileHighlights: highlights,
+    };
+  }
+}
+
+export async function generateReelsScriptWithProgress(
   brief: ReelsBrief,
   expert: ExpertProfile,
   template: ScriptTemplate | null,
-  apiKey: string
+  apiKey: string,
+  emit?: (event: ReelsProgressEvent) => void,
+  strategyReason?: string
 ): Promise<GeneratedReelsScript> {
   const tpl = template || SYSTEM_SCRIPT_TEMPLATES[0];
   const hunt = getHuntMeta(brief.huntStage);
@@ -164,6 +362,13 @@ ${expertContext}
 
   let draft = await callGeminiJson<any>(apiKey, 'pro', draftPrompt, 0.72);
 
+  const draftHookVariants = Array.isArray(draft?.hookVariants) ? draft.hookVariants.slice(0, 5) : [];
+  emit?.({
+    stage: 'hooks',
+    hooks: draftHookVariants,
+    selectedHook: String(draft?.hook?.words || ''),
+  });
+
   // Step 4: Critic / Anti-Banal Pass
   const combinedText = [
     draft?.hook?.words || '',
@@ -173,6 +378,14 @@ ${expertContext}
   ]
     .join(' ')
     .trim();
+
+  const draftWordCount = countWords(combinedText);
+  emit?.({
+    stage: 'draft',
+    title: String(draft?.title || brief.topic).slice(0, 120),
+    wordCount: draftWordCount,
+    estimatedSec: Math.max(8, Math.round(draftWordCount / 2.3)),
+  });
 
   const stopHits = detectStopListHits(combinedText, expert.anti_slop_list);
 
@@ -230,6 +443,8 @@ CTA: ${draft?.cta?.words || ''}
     // Non-fatal: keep default critic report
   }
 
+  emit?.({ stage: 'critic', critic: criticReport, stopHits });
+
   // Targeted auto-polish if score < 7.5 or stop-words triggered
   if (criticReport.overallScore < 7.5 || stopHits.length > 0) {
     try {
@@ -259,7 +474,15 @@ ${JSON.stringify({
         criticReport.wasPolished = true;
         criticReport.overallScore = Math.max(criticReport.overallScore, 8.3);
         criticReport.antiCliche = Math.max(criticReport.antiCliche, 8.5);
-        criticReport.verdict = 'Доработано редактором: убраны штампы и усилен первый хук.';
+        criticReport.verdict =
+          brief.locale === 'en'
+            ? 'Polished by AI Editor: cliches removed and hook sharpened.'
+            : 'Доработано редактором: убраны штампы и усилен первый хук.';
+        emit?.({
+          stage: 'polish',
+          message: criticReport.verdict,
+          newScore: criticReport.overallScore,
+        });
       }
     } catch {
       // Keep original draft if polish fails
@@ -293,7 +516,18 @@ ${JSON.stringify({
     huntStage: brief.huntStage,
     angleCell: brief.angleCell,
     templateName: tpl.name,
+    templateId: tpl.id,
+    strategyReason,
   };
+}
+
+export async function generateReelsScript(
+  brief: ReelsBrief,
+  expert: ExpertProfile,
+  template: ScriptTemplate | null,
+  apiKey: string
+): Promise<GeneratedReelsScript> {
+  return generateReelsScriptWithProgress(brief, expert, template, apiKey);
 }
 
 export async function generateHookVariants(
