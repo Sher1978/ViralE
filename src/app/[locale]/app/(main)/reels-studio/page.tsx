@@ -685,14 +685,9 @@ function ReelsStudioContent() {
     <div className="max-w-4xl mx-auto px-3 sm:px-6 py-6 pb-32 space-y-6">
       {/* Compact Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.22em] text-cyan-400">
-            Virali Reels Studio
-          </p>
-          <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight mt-1">
-            {locale === 'en' ? 'One topic → Ready Reel' : 'Одна тема → Готовый сценарий'}
-          </h1>
-        </div>
+        <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
+          {locale === 'en' ? 'New Reel' : 'Новый ролик'}
+        </h1>
 
         {/* Expert Portrait Pill */}
         {activeExpert && (
@@ -705,7 +700,7 @@ function ReelsStudioContent() {
                     const found = experts.find((ex) => ex.id === e.target.value);
                     if (found) setActiveExpert(found);
                   }}
-                  className="appearance-none rounded-2xl bg-white/5 border border-white/15 pl-3.5 pr-8 py-2.5 text-sm font-bold text-white cursor-pointer"
+                  className="appearance-none rounded-2xl bg-white/[0.06] border border-white/15 pl-4 pr-8 py-2.5 text-sm font-bold text-white cursor-pointer"
                 >
                   {experts.map((ex) => (
                     <option key={ex.id} value={ex.id} className="bg-[#090D1F]">
@@ -719,13 +714,10 @@ function ReelsStudioContent() {
             <button
               type="button"
               onClick={() => setPortraitOpen(true)}
-              className="px-4 py-2.5 rounded-2xl bg-white/[0.06] hover:bg-white/12 border border-cyan-500/35 flex items-center gap-2 text-sm font-bold text-white transition-all"
+              className="px-4 py-2.5 rounded-2xl bg-white/[0.07] hover:bg-white/12 border border-cyan-500/35 flex items-center gap-2 text-sm font-bold text-white transition-all"
             >
-              <UserCheck size={16} className="text-cyan-400" />
-              <span>
-                {locale === 'en' ? 'Profile' : 'Профиль'}:{' '}
-                <strong className="text-cyan-300">{activeExpert.completeness_score}%</strong>
-              </span>
+              <UserCheck size={17} className="text-cyan-400" />
+              <span>{activeExpert.completeness_score}%</span>
             </button>
           </div>
         )}
@@ -733,20 +725,17 @@ function ReelsStudioContent() {
 
       {/* Onboarding hint if expert portrait is almost empty */}
       {activeExpert && (activeExpert.completeness_score || 0) < 30 && !isMagicStreaming && !resultScript && (
-        <div className="p-5 rounded-3xl bg-purple-500/12 border border-purple-400/30 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3 text-sm sm:text-base text-purple-100 leading-snug">
-            <Mic size={20} className="text-purple-300 shrink-0" />
-            <span>
-              {locale === 'en'
-                ? 'Take a 2-minute voice interview once so scripts sound like you.'
-                : 'Пройдите короткое голосовое интервью 1 раз — сценарии будут звучать как вы.'}
-            </span>
-          </div>
+        <div className="p-5 sm:p-6 rounded-3xl bg-purple-500/12 border border-purple-400/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <p className="text-base font-medium text-purple-100 leading-snug">
+            {locale === 'en'
+              ? 'Quick voice interview so scripts sound like you.'
+              : 'Расскажите о себе голосом — сценарии станут точнее.'}
+          </p>
           <Link
             href="/app/onboarding"
-            className="px-5 py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white text-sm font-black shrink-0"
+            className="px-5 py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white text-base font-bold text-center shrink-0"
           >
-            {locale === 'en' ? 'Start interview' : 'Пройти интервью'}
+            {locale === 'en' ? 'Start' : 'Пройти'}
           </Link>
         </div>
       )}
@@ -770,16 +759,16 @@ function ReelsStudioContent() {
       {/* ─── MAGIC DEFAULT FLOW: SIMPLE VOICE/TEXT TOPIC INPUT ─── */}
       {!showAdvanced && !isMagicStreaming && (
         <div className="rounded-[2rem] p-6 sm:p-8 bg-[#0B1229]/90 border border-white/15 space-y-5 shadow-2xl">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="text-lg sm:text-xl font-black text-white">
-              {locale === 'en' ? 'What should this Reel be about?' : 'Про что снять ролик?'}
+          <div className="flex items-center justify-between gap-3">
+            <label className="text-xl sm:text-2xl font-black text-white">
+              {locale === 'en' ? 'Topic' : 'О чём ролик?'}
             </label>
             <Link
               href="/app/ideas"
               className="text-sm font-bold text-amber-300 hover:text-amber-200 inline-flex items-center gap-1.5"
             >
-              <Sparkles size={15} />
-              <span>{locale === 'en' ? 'Pick an idea' : 'Выбрать из идей'}</span>
+              <Sparkles size={16} />
+              <span>{locale === 'en' ? 'Ideas' : 'Идеи'}</span>
             </Link>
           </div>
 
@@ -795,16 +784,16 @@ function ReelsStudioContent() {
               }}
               placeholder={
                 locale === 'en'
-                  ? 'Type or tap the mic and tell what you want to talk about…'
-                  : 'Напишите или нажмите микрофон и расскажите, о чём ролик…'
+                  ? 'Type or speak your idea…'
+                  : 'Напишите или надиктуйте тему…'
               }
-              className="w-full rounded-2xl bg-black/45 border border-white/15 px-5 py-4 pr-20 pb-16 text-lg text-white placeholder:text-white/30 focus:outline-none focus:border-purple-400 resize-none leading-relaxed"
+              className="w-full rounded-2xl bg-black/45 border border-white/15 px-5 py-4 pb-18 text-lg sm:text-xl text-white placeholder:text-white/35 focus:outline-none focus:border-purple-400 resize-none leading-relaxed"
             />
-            <div className="absolute left-4 bottom-3.5">
+            <div className="absolute left-4 bottom-4">
               <VoiceMicButton
                 locale={locale}
                 size="lg"
-                label={locale === 'en' ? 'Speak topic' : 'Надиктовать тему'}
+                label={locale === 'en' ? 'Speak' : 'Голосом'}
                 recordingLabel={locale === 'en' ? 'Rec' : 'Запись'}
                 onTranscript={(txt) =>
                   setTopic((prev) => (prev.trim() ? `${prev.trim()} ${txt}` : txt))
@@ -818,25 +807,19 @@ function ReelsStudioContent() {
             type="button"
             disabled={loading || !topic.trim()}
             onClick={() => handleRunMagic()}
-            className="w-full py-5 rounded-2xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-cyan-500 text-white font-black text-base flex items-center justify-center gap-2.5 hover:brightness-110 disabled:opacity-45 shadow-xl shadow-purple-600/25 transition-all"
+            className="w-full py-5 rounded-2xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-cyan-500 text-white font-black text-lg flex items-center justify-center gap-2.5 hover:brightness-110 disabled:opacity-45 shadow-xl shadow-purple-600/25 transition-all"
           >
-            <Sparkles size={20} />
+            <Sparkles size={22} />
             <span>
               {resultScript
                 ? locale === 'en'
-                  ? 'Create new script · 15 CR'
-                  : 'Собрать новый сценарий · 15 CR'
+                  ? 'New script'
+                  : 'Новый сценарий'
                 : locale === 'en'
-                  ? 'Create script · 15 CR'
-                  : 'Создать сценарий · 15 CR'}
+                  ? 'Create script'
+                  : 'Создать сценарий'}
             </span>
           </button>
-
-          <p className="text-sm text-center text-white/55">
-            {locale === 'en'
-              ? 'AI picks Hunt stage, TRIZ angle, format, and hook automatically.'
-              : 'ИИ сам подберёт всё нужное — любое решение потом легко изменить.'}
-          </p>
         </div>
       )}
 
@@ -852,253 +835,216 @@ function ReelsStudioContent() {
         )}
       </AnimatePresence>
 
-      {/* ─── READY SCRIPT RESULT + INTERVENTION CHIPS ─── */}
+      {/* ─── READY SCRIPT RESULT (CLEAN SEPARATE BLOCKS) ─── */}
       {!isMagicStreaming && !showAdvanced && resultScript && (
-        <div className="rounded-3xl p-5 sm:p-7 bg-[#0B1229]/90 border border-white/15 space-y-5 shadow-2xl">
-          {/* Title & Critic Score */}
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
+        <div className="space-y-5">
+          {/* Block 1: Title & Score */}
+          <div className="rounded-3xl p-6 sm:p-7 bg-[#0B1229]/90 border border-white/15 flex items-start justify-between gap-4">
             <div className="space-y-1.5 min-w-0">
               <h2 className="text-2xl sm:text-3xl font-black text-white leading-tight">
                 {resultScript.title}
               </h2>
-              <p className="text-sm text-white/65 leading-relaxed">
-                ~{resultScript.estimatedSec} {locale === 'en' ? 'sec' : 'сек'} · {resultScript.wordCount}{' '}
-                {locale === 'en' ? 'words' : 'слов'}
-                {(resultScript.strategyReason || activeStrategy?.reason) && (
-                  <> · {resultScript.strategyReason || activeStrategy?.reason}</>
-                )}
+              <p className="text-base text-white/60">
+                ~{resultScript.estimatedSec} {locale === 'en' ? 'sec' : 'сек'} · {resultScript.templateName}
               </p>
             </div>
-
-            <div className="px-4 py-2.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 flex items-center gap-2 shrink-0">
-              <CheckCircle2 size={18} className="text-emerald-400" />
-              <span className="text-sm font-black text-emerald-200">
-                {resultScript.critic.overallScore.toFixed(1)} / 10
-              </span>
+            <div className="px-4 py-2 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 shrink-0 text-base font-black text-emerald-200">
+              {resultScript.critic.overallScore.toFixed(1)}/10
             </div>
           </div>
 
-          {/* Interactive AI Decision Chips */}
-          <div className="space-y-2.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-white/55">
-              {locale === 'en'
-                ? 'AI choices — tap to change'
-                : 'Выбор ИИ — нажмите, чтобы изменить'}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => openAdjust('hunt')}
-                className="px-3.5 py-2 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/35 text-sm font-bold text-purple-200 inline-flex items-center gap-2 transition-all"
-              >
-                <Target size={14} />
-                <span>{activeHunt.shortLabel}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => openAdjust('angle')}
-                className="px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-sm font-bold text-cyan-200 inline-flex items-center gap-2 transition-all"
-              >
-                <Grid3X3 size={14} />
-                <span>
-                  {activeAngle.levelLabel} × {activeAngle.timeLabel}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => openAdjust('template')}
-                className="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-sm font-bold text-amber-200 inline-flex items-center gap-2 transition-all"
-              >
-                <Flame size={14} />
-                <span>{resultScript.templateName}</span>
-              </button>
+          {/* Block 2: Clean Script Text */}
+          <div className="rounded-3xl p-6 sm:p-7 bg-[#0B1229]/90 border border-white/15 space-y-5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="inline-flex p-1 rounded-2xl bg-black/45 border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setScriptView('monologue')}
+                  className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+                    scriptView === 'monologue' ? 'bg-white/15 text-white' : 'text-white/55 hover:text-white'
+                  }`}
+                >
+                  {locale === 'en' ? 'Text' : 'Текст'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScriptView('blocks')}
+                  className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+                    scriptView === 'blocks' ? 'bg-white/15 text-white' : 'text-white/55 hover:text-white'
+                  }`}
+                >
+                  {locale === 'en' ? 'Parts' : 'Блоки'}
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => openAdjust('hook')}
-                className="px-3.5 py-2 rounded-xl bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-400/35 text-sm font-bold text-fuchsia-200 inline-flex items-center gap-2 transition-all"
+                className="px-4 py-2 rounded-xl bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-400/35 text-sm font-bold text-fuchsia-200 inline-flex items-center gap-1.5"
               >
-                <Wand2 size={14} />
-                <span>
-                  {locale === 'en' ? 'Swap hook (0 CR)' : 'Другой хук (0 CR)'}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => openAdjust('duration')}
-                className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/12 border border-white/15 text-sm font-bold text-white/90 inline-flex items-center gap-2 transition-all"
-              >
-                <Clock size={14} />
-                <span>~{durationSec}с</span>
+                <Wand2 size={15} />
+                <span>{locale === 'en' ? 'New hook' : 'Другой хук'}</span>
               </button>
             </div>
+
+            {scriptView === 'monologue' ? (
+              <div className="text-lg sm:text-xl text-white/95 leading-[1.8] whitespace-pre-line font-medium">
+                {resultScript.fullMonologue}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {[
+                  { key: 'hook', label: locale === 'en' ? 'Hook' : 'Начало', color: 'text-purple-300' },
+                  { key: 'body', label: locale === 'en' ? 'Story' : 'Суть', color: 'text-cyan-300' },
+                  { key: 'triz_inversion', label: locale === 'en' ? 'Twist' : 'Поворот', color: 'text-amber-300' },
+                  { key: 'cta', label: locale === 'en' ? 'Call to action' : 'Финал', color: 'text-emerald-300' },
+                ].map((blk) => (
+                  <div key={blk.key} className="p-5 rounded-2xl bg-black/40 border border-white/10 space-y-2">
+                    <span className={`text-sm font-black ${blk.color}`}>
+                      {blk.label}
+                    </span>
+                    <textarea
+                      rows={3}
+                      value={(resultScript as any)[blk.key]?.words || ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const updated = { ...resultScript, [blk.key]: { words: val } };
+                        updated.fullMonologue = [
+                          updated.hook.words,
+                          updated.body.words,
+                          updated.triz_inversion.words,
+                          updated.cta.words,
+                        ].join('\n\n');
+                        setResultScript(updated);
+                      }}
+                      className="w-full bg-transparent text-base sm:text-lg text-white leading-relaxed focus:outline-none resize-none"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Monologue vs Blocks toggle */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex p-1 rounded-2xl bg-black/40 border border-white/10">
-              <button
-                type="button"
-                onClick={() => setScriptView('monologue')}
-                className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
-                  scriptView === 'monologue' ? 'bg-white/15 text-white' : 'text-white/55 hover:text-white'
-                }`}
-              >
-                {locale === 'en' ? 'Clean text' : 'Цельный текст'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setScriptView('blocks')}
-                className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
-                  scriptView === 'blocks' ? 'bg-white/15 text-white' : 'text-white/55 hover:text-white'
-                }`}
-              >
-                {locale === 'en' ? 'By blocks' : 'По блокам'}
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => openAdjust('topic')}
-              className="text-sm font-bold text-white/65 hover:text-white"
-            >
-              {locale === 'en' ? 'Change topic' : 'Изменить тему'}
-            </button>
-          </div>
-
-          {scriptView === 'monologue' ? (
-            <div className="p-6 rounded-3xl bg-black/40 border border-white/10 text-base sm:text-lg text-white/95 leading-[1.75] whitespace-pre-line font-medium">
-              {resultScript.fullMonologue}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {[
-                { key: 'hook', label: 'Хук (0–4 сек)', color: 'text-purple-300' },
-                { key: 'body', label: 'Напряжение и контекст', color: 'text-cyan-300' },
-                { key: 'triz_inversion', label: 'Сдвиг оптики / Факт', color: 'text-amber-300' },
-                { key: 'cta', label: 'Призыв к действию (CTA)', color: 'text-emerald-300' },
-              ].map((blk) => (
-                <div key={blk.key} className="p-5 rounded-3xl bg-black/40 border border-white/10 space-y-2">
-                  <span className={`text-xs font-black uppercase tracking-wider ${blk.color}`}>
-                    {blk.label}
-                  </span>
-                  <textarea
-                    rows={4}
-                    value={(resultScript as any)[blk.key]?.words || ''}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      const updated = { ...resultScript, [blk.key]: { words: val } };
-                      updated.fullMonologue = [
-                        updated.hook.words,
-                        updated.body.words,
-                        updated.triz_inversion.words,
-                        updated.cta.words,
-                      ].join('\n\n');
-                      setResultScript(updated);
-                    }}
-                    className="w-full bg-transparent text-base text-white leading-relaxed focus:outline-none resize-none"
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Voice / Text Flexible Revision Bar */}
-          <div className="p-5 rounded-3xl bg-white/[0.04] border border-white/10 space-y-3">
+          {/* Block 3: Simple Voice/Text Edits */}
+          <div className="rounded-3xl p-6 sm:p-7 bg-[#0B1229]/90 border border-white/15 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-bold text-white/90">
-                {locale === 'en'
-                  ? 'Not quite right? Dictate or type what to fix:'
-                  : 'Не зашло? Надиктуйте голосом, что исправить:'}
+              <p className="text-lg font-black text-white">
+                {locale === 'en' ? 'Want to tweak?' : 'Что поправить?'}
               </p>
               <button
                 type="button"
                 onClick={() => openAdjust('custom')}
-                className="text-sm font-bold text-cyan-300 hover:text-cyan-200 shrink-0"
+                className="text-sm font-bold text-cyan-300 hover:text-cyan-200"
               >
-                {locale === 'en' ? 'More' : 'Ещё опции'}
+                {locale === 'en' ? 'Settings' : 'Настройки'}
               </button>
             </div>
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-              <input
-                value={quickInstruction}
-                onChange={(e) => setQuickInstruction(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && quickInstruction.trim()) {
-                    handleQuickRewrite(quickInstruction);
-                  }
-                }}
-                placeholder={
-                  locale === 'en'
-                    ? 'E.g.: Make it shorter, add humor, soften CTA…'
-                    : 'Например: сделай короче, проще для новичка…'
+
+            <input
+              value={quickInstruction}
+              onChange={(e) => setQuickInstruction(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && quickInstruction.trim()) {
+                  handleQuickRewrite(quickInstruction);
                 }
-                className="flex-1 rounded-2xl bg-black/45 border border-white/15 px-4 py-3 text-base text-white placeholder:text-white/35 focus:outline-none focus:border-purple-400"
+              }}
+              placeholder={
+                locale === 'en'
+                  ? 'E.g.: shorter, warmer, add example…'
+                  : 'Например: короче, живее, проще…'
+              }
+              className="w-full rounded-2xl bg-black/45 border border-white/15 px-4 py-3.5 text-base sm:text-lg text-white placeholder:text-white/35 focus:outline-none focus:border-purple-400"
+            />
+
+            <div className="flex items-center gap-3">
+              <VoiceMicButton
+                locale={locale}
+                size="lg"
+                label={locale === 'en' ? 'Speak' : 'Голосом'}
+                recordingLabel={locale === 'en' ? 'Rec' : 'Запись'}
+                onTranscript={(txt) =>
+                  setQuickInstruction((prev) => (prev.trim() ? `${prev.trim()} ${txt}` : txt))
+                }
+                onError={(msg) => setError(msg)}
               />
-              <div className="flex items-center gap-2">
-                <VoiceMicButton
-                  locale={locale}
-                  size="lg"
-                  onTranscript={(txt) =>
-                    setQuickInstruction((prev) => (prev.trim() ? `${prev.trim()} ${txt}` : txt))
-                  }
-                  onError={(msg) => setError(msg)}
-                />
-                <button
-                  type="button"
-                  disabled={refining || !quickInstruction.trim()}
-                  onClick={() => handleQuickRewrite(quickInstruction)}
-                  className="flex-1 sm:flex-none px-5 h-12 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white text-sm font-black disabled:opacity-40 shrink-0 inline-flex items-center justify-center gap-2"
-                >
-                  {refining ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
-                  <span>{locale === 'en' ? 'Fix' : 'Править'}</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                disabled={refining || !quickInstruction.trim()}
+                onClick={() => handleQuickRewrite(quickInstruction)}
+                className="flex-1 h-12 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white text-base font-black disabled:opacity-40 inline-flex items-center justify-center gap-2"
+              >
+                {refining ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />}
+                <span>{locale === 'en' ? 'Apply' : 'Применить'}</span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => openAdjust('hunt')}
+                className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/12 border border-white/10 text-sm font-bold text-purple-200"
+              >
+                {activeHunt.shortLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => openAdjust('angle')}
+                className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/12 border border-white/10 text-sm font-bold text-cyan-200"
+              >
+                {activeAngle.levelLabel} · {activeAngle.timeLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => openAdjust('duration')}
+                className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/12 border border-white/10 text-sm font-bold text-white/85"
+              >
+                ~{durationSec}с
+              </button>
             </div>
           </div>
 
-          {/* PRODUCTION HANDOFF */}
-          <div className="pt-3 border-t border-white/10 space-y-3">
+          {/* Block 4: Go to Production */}
+          <div className="rounded-3xl p-6 sm:p-7 bg-[#0B1229]/90 border border-white/15 space-y-4">
             <button
               type="button"
               disabled={loading}
               onClick={() => ensureProjectAndGo('tab=teleprompter')}
-              className="w-full py-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-black font-black text-base flex items-center justify-center gap-2.5 hover:brightness-110 shadow-xl disabled:opacity-50"
+              className="w-full py-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-black font-black text-lg flex items-center justify-center gap-2.5 hover:brightness-110 shadow-xl disabled:opacity-50"
             >
-              <Video size={20} />
-              <span>{locale === 'en' ? 'Record on Teleprompter' : 'Записать на телесуфлёр'}</span>
+              <Video size={22} />
+              <span>{locale === 'en' ? 'Record on Teleprompter' : 'Записать на суфлёр'}</span>
             </button>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => ensureProjectAndGo('tab=auto_montage')}
-                className="p-3.5 rounded-2xl bg-white/[0.05] hover:bg-white/10 border border-white/10 text-sm font-bold text-white flex items-center justify-center gap-2"
+                className="py-4 px-3 rounded-2xl bg-white/[0.06] hover:bg-white/12 border border-white/10 text-base font-bold text-white flex items-center justify-center gap-2"
               >
-                <Scissors size={16} className="text-purple-400" />
+                <Scissors size={18} className="text-purple-400" />
                 <span>Автомонтаж</span>
               </button>
               <button
                 type="button"
                 onClick={() => ensureProjectAndGo('tab=heygen_avatar')}
-                className="p-3.5 rounded-2xl bg-white/[0.05] hover:bg-white/10 border border-white/10 text-sm font-bold text-white flex items-center justify-center gap-2"
+                className="py-4 px-3 rounded-2xl bg-white/[0.06] hover:bg-white/12 border border-white/10 text-base font-bold text-white flex items-center justify-center gap-2"
               >
-                <Bot size={16} className="text-cyan-400" />
+                <Bot size={18} className="text-cyan-400" />
                 <span>AI-аватар</span>
               </button>
               <button
                 type="button"
                 onClick={() => ensureProjectAndGo('tab=assembly&mode=faceless')}
-                className="p-3.5 rounded-2xl bg-white/[0.05] hover:bg-white/10 border border-white/10 text-sm font-bold text-white flex items-center justify-center gap-2"
+                className="py-4 px-3 rounded-2xl bg-white/[0.06] hover:bg-white/12 border border-white/10 text-base font-bold text-white flex items-center justify-center gap-2"
               >
-                <Film size={16} className="text-amber-400" />
+                <Film size={18} className="text-amber-400" />
                 <span>Faceless</span>
               </button>
               <button
                 type="button"
                 onClick={() => ensureProjectAndGo('tab=branch')}
-                className="p-3.5 rounded-2xl bg-white/[0.05] hover:bg-white/10 border border-white/10 text-sm font-bold text-white flex items-center justify-center gap-2"
+                className="py-4 px-3 rounded-2xl bg-white/[0.06] hover:bg-white/12 border border-white/10 text-base font-bold text-white flex items-center justify-center gap-2"
               >
-                <PenTool size={16} className="text-emerald-400" />
+                <PenTool size={18} className="text-emerald-400" />
                 <span>Ещё</span>
               </button>
             </div>
@@ -1117,17 +1063,17 @@ function ReelsStudioContent() {
               if (next && mode === 'magic') setMode('single');
               if (!next) setMode('magic');
             }}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-sm font-semibold text-white/65 hover:text-white transition-all"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-base font-semibold text-white/70 hover:text-white transition-all"
           >
-            <SlidersHorizontal size={15} />
+            <SlidersHorizontal size={16} />
             <span>
               {showAdvanced
                 ? locale === 'en'
-                  ? 'Back to simple Magic Mode'
-                  : 'Вернуться в простой режим (Магия)'
+                  ? 'Simple mode'
+                  : 'Простой режим'
                 : locale === 'en'
-                  ? 'Advanced mode (manual Hunt / TRIZ, Sprint, Pain Mining)'
-                  : 'Расширенный режим (вручную: Хант / ТРИЗ, Спринт, Отзывы)'}
+                  ? 'Advanced mode'
+                  : 'Расширенный режим'}
             </span>
           </button>
         </div>

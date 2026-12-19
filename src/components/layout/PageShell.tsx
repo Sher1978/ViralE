@@ -42,18 +42,21 @@ export function PageShell({ children }: PageShellProps) {
   const isStudioMode = pathname.includes('/studio') || 
                       pathname.includes('/new/script') || 
                       pathname.includes('/new/delivery');
+  const isReelsMagic = pathname.includes('/reels-studio');
+
+  const containerMaxWidth = isStudioMode ? '100%' : isReelsMagic ? '680px' : '500px';
 
   // Mobile-constrained shell for the App
   return (
     <div
       className="relative mx-auto min-h-screen w-full overflow-x-hidden"
-      style={{ maxWidth: isStudioMode ? '100%' : '500px' }}
+      style={{ maxWidth: containerMaxWidth }}
     >
       {/* Constrained background gradient for the App */}
       <div
         className="fixed inset-0 pointer-events-none"
         style={{
-          maxWidth: isStudioMode ? '100%' : '500px',
+          maxWidth: containerMaxWidth,
           margin: '0 auto',
           background: isStudioMode ? '#000000' : `
             radial-gradient(ellipse at 30% 0%, rgba(155, 95, 255, 0.07) 0%, transparent 55%),

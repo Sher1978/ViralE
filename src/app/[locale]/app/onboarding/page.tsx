@@ -56,75 +56,75 @@ export default function OnboardingPage() {
       ? [
           {
             id: 'sphere',
-            label: '1 из 5 · О вас',
-            question: 'Чем вы занимаетесь и кому помогаете?',
-            placeholder: 'Просто расскажите своими словами: напр. помогаю владельцам студий beauty расти в доходе без выгорания…',
-            hint: 'Можно наговорить голосом, как в голосовом сообщении другу.',
+            label: '1 / 5',
+            question: 'Чем вы занимаетесь?',
+            placeholder: 'Например: помогаю владельцам салонов расти без выгорания…',
+            hint: '',
           },
           {
             id: 'painPoint',
-            label: '2 из 5 · Боль клиентов',
-            question: 'С какой главной проблемой или вопросом к вам приходят чаще всего?',
-            placeholder: 'Что клиент говорит дословно? Например: «Снимаю рилсы, а заявок ноль»…',
-            hint: 'Живые фразы клиентов потом превратятся в цепляющие хуки.',
+            label: '2 / 5',
+            question: 'Какая боль у клиентов?',
+            placeholder: 'Что они чаще всего спрашивают или жалуются…',
+            hint: '',
           },
           {
             id: 'proof',
-            label: '3 из 5 · Кейс или история',
-            question: 'Вспомните 1–2 реальных кейса, цифру или свой личный провал.',
-            placeholder: 'Например: клиент за 2 месяца вырос с 300к до 900к, либо история вашей дорогой ошибки…',
-            hint: 'ИИ не будет выдумывать цифры — он возьмёт только то, что вы расскажете.',
+            label: '3 / 5',
+            question: 'Ваш лучший кейс или история',
+            placeholder: 'Цифра, результат клиента или свой опыт…',
+            hint: '',
           },
           {
             id: 'approach',
-            label: '4 из 5 · Ваш взгляд',
-            question: 'В чём ваша фишка и какой совет конкурентов вас бесит?',
-            placeholder: 'Чем ваш подход отличается? Что на рынке все делают неправильно?',
-            hint: 'Это даст сценариям характер и позицию без банальностей.',
+            label: '4 / 5',
+            question: 'В чём ваша фишка?',
+            placeholder: 'Чем ваш подход отличается от других…',
+            hint: '',
           },
           {
             id: 'advantage',
-            label: '5 из 5 · Тон и призыв',
-            question: 'Как вы обычно общаетесь со зрителем и куда зовёте в конце ролика?',
-            placeholder: 'Например: общаюсь прямо и с иронией; зову писать слово «ПЛАН» за разбором или чеклистом…',
-            hint: 'Если не знаете кодовое слово — просто пропустите, ИИ предложит сам.',
+            label: '5 / 5',
+            question: 'Куда зовёте зрителя?',
+            placeholder: 'Слово в директ, гайд или консультация…',
+            hint: '',
           },
         ]
       : [
           {
             id: 'sphere',
-            label: '1 of 5 · About you',
-            question: 'What do you do and who do you help?',
-            placeholder: 'Tell in your own words: e.g. I help small studio owners grow revenue without burnout...',
-            hint: 'Feel free to hit the mic and talk like a voice note.',
+            label: '1 / 5',
+            question: 'What do you do?',
+            placeholder: 'E.g.: I help studio owners grow without burnout…',
+            hint: '',
           },
           {
             id: 'painPoint',
-            label: '2 of 5 · Client pain',
-            question: 'What main problem or question do clients bring to you most often?',
-            placeholder: 'What do they literally say? E.g.: “I post reels every week and get zero leads”...',
-            hint: 'Real client words become high-retention hooks.',
+            label: '2 / 5',
+            question: 'Main client problem?',
+            placeholder: 'What they ask or complain about most…',
+            hint: '',
           },
           {
             id: 'proof',
-            label: '3 of 5 · Proof & story',
-            question: 'Share 1–2 real client results, numbers, or a personal failure.',
-            placeholder: 'E.g.: doubled inquiries in 6 weeks, or a costly mistake you learned from...',
-            hint: 'AI only uses facts you provide — no made-up statistics.',
+            label: '3 / 5',
+            question: 'Best result or story',
+            placeholder: 'A real number, case, or lesson learned…',
+            hint: '',
           },
           {
             id: 'approach',
-            label: '4 of 5 · Your take',
-            question: 'What makes your method different, or what common advice do you disagree with?',
-            placeholder: 'What does everyone in your niche get wrong?',
-            hint: 'This gives your scripts a recognizable point of view.',
+            label: '4 / 5',
+            question: 'What makes you different?',
+            placeholder: 'Your unique angle or method…',
+            hint: '',
           },
           {
             id: 'advantage',
-            label: '5 of 5 · Voice & CTA',
-            question: 'How do you usually speak on camera, and where do you invite viewers at the end?',
-            placeholder: 'E.g.: direct, friendly, light humor; ask to comment “PLAN” for a free guide...',
-            hint: 'You can skip the CTA if you are not sure yet.',
+            label: '5 / 5',
+            question: 'Where do you invite viewers?',
+            placeholder: 'Keyword, free guide, or call…',
+            hint: '',
           },
         ];
 
@@ -316,12 +316,9 @@ export default function OnboardingPage() {
               transition={{ duration: 0.25 }}
               className="space-y-5"
             >
-              <div className="space-y-2.5">
-                <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-snug">
-                  {currentQuestion.question}
-                </h2>
-                <p className="text-sm sm:text-base text-white/60 leading-relaxed">{currentQuestion.hint}</p>
-              </div>
+              <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight leading-snug">
+                {currentQuestion.question}
+              </h2>
 
               <div className="relative group">
                 <div className="absolute -inset-0.5 rounded-[2rem] bg-gradient-to-r from-purple-500/20 to-cyan-500/20 opacity-40 blur-lg group-focus-within:opacity-100 transition-opacity" />
@@ -333,20 +330,17 @@ export default function OnboardingPage() {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) goNext();
                   }}
-                  className="w-full min-h-[190px] bg-[#06091A]/90 border border-white/15 rounded-[2rem] p-5 pr-6 pb-20 text-base sm:text-lg leading-relaxed text-white placeholder:text-white/30 focus:outline-none focus:ring-1 focus:ring-purple-400/60 resize-none font-medium relative z-10"
+                  className="w-full min-h-[200px] bg-[#06091A]/90 border border-white/15 rounded-[2rem] p-5 pr-6 pb-20 text-lg leading-relaxed text-white placeholder:text-white/35 focus:outline-none focus:ring-1 focus:ring-purple-400/60 resize-none font-medium relative z-10"
                 />
-                <div className="absolute left-5 bottom-4 right-5 flex items-center justify-between z-20">
+                <div className="absolute left-5 bottom-4 z-20">
                   <VoiceMicButton
                     locale={locale}
                     size="lg"
-                    label={locale === 'ru' ? 'Ответить голосом' : 'Speak answer'}
+                    label={locale === 'ru' ? 'Голосом' : 'Speak'}
                     recordingLabel={locale === 'ru' ? 'Запись' : 'Rec'}
                     onTranscript={handleVoiceAppend}
                     onError={(msg) => setVoiceError(msg)}
                   />
-                  <span className="text-xs text-white/45 font-medium hidden sm:inline">
-                    {locale === 'ru' ? 'или просто печатайте' : 'or type freely'}
-                  </span>
                 </div>
               </div>
 

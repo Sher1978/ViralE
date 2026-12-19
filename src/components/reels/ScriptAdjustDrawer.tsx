@@ -139,21 +139,14 @@ export function ScriptAdjustDrawer({
             className="w-full sm:max-w-2xl max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#090E24] border border-white/15 p-5 sm:p-6 space-y-5 shadow-2xl"
           >
             {/* Header */}
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-cyan-400">
-                  {locale === 'en' ? 'Fine-tune AI choice' : 'Гибкая правка'}
-                </p>
-                <h3 className="text-xl sm:text-2xl font-black text-white mt-0.5">
-                  {locale === 'en'
-                    ? 'Tell AI what to change'
-                    : 'Измените то, что не зашло'}
-                </h3>
-              </div>
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-2xl font-black text-white">
+                {locale === 'en' ? 'Edit script' : 'Что изменить?'}
+              </h3>
               <button
                 type="button"
                 onClick={onClose}
-                className="p-2.5 rounded-2xl bg-white/5 hover:bg-white/10 text-white/70 hover:text-white"
+                className="p-2.5 rounded-2xl bg-white/[0.07] hover:bg-white/15 text-white/80 hover:text-white"
               >
                 <X size={20} />
               </button>
@@ -169,13 +162,13 @@ export function ScriptAdjustDrawer({
                     key={t.id}
                     type="button"
                     onClick={() => setTab(t.id)}
-                    className={`px-4 py-2.5 rounded-2xl text-sm font-bold flex items-center gap-2 shrink-0 transition-all border ${
+                    className={`px-4 py-2.5 rounded-2xl text-base font-bold flex items-center gap-2 shrink-0 transition-all border ${
                       active
-                        ? 'bg-purple-600/30 border-purple-400 text-white'
-                        : 'bg-white/[0.04] border-white/10 text-white/70 hover:text-white'
+                        ? 'bg-purple-600/35 border-purple-400 text-white'
+                        : 'bg-white/[0.05] border-white/10 text-white/75 hover:text-white'
                     }`}
                   >
-                    <Icon size={15} />
+                    <Icon size={16} />
                     <span>{t.label}</span>
                   </button>
                 );
@@ -191,44 +184,38 @@ export function ScriptAdjustDrawer({
             {/* CUSTOM VOICE/TEXT INSTRUCTION */}
             {tab === 'custom' && (
               <div className="space-y-4">
-                <div className="space-y-2.5">
-                  <label className="text-sm font-bold text-white/85 block">
-                    {locale === 'en'
-                      ? 'Say or write what to fix in the script'
-                      : 'Надиктуйте голосом или напишите, что поправить'}
-                  </label>
-                  <div className="relative">
-                    <textarea
-                      rows={3}
-                      value={instruction}
-                      onChange={(e) => setInstruction(e.target.value)}
-                      placeholder={
-                        locale === 'en'
-                          ? 'E.g.: Remove the aggressive tone, add a real-life example, keep it under 30 seconds...'
-                          : 'Например: убери жёсткость, добавь живой пример из практики, сделай концовку мягче…'
+                <div className="relative">
+                  <textarea
+                    rows={3}
+                    value={instruction}
+                    onChange={(e) => setInstruction(e.target.value)}
+                    placeholder={
+                      locale === 'en'
+                        ? 'Tell or type what to change…'
+                        : 'Надиктуйте или напишите правку…'
+                    }
+                    className="w-full rounded-2xl bg-black/45 border border-white/15 px-4 py-4 pb-18 text-lg text-white placeholder:text-white/35 focus:outline-none focus:border-purple-400 leading-relaxed"
+                  />
+                  <div className="absolute left-3.5 bottom-3.5">
+                    <VoiceMicButton
+                      locale={locale}
+                      size="lg"
+                      label={locale === 'en' ? 'Speak' : 'Голосом'}
+                      onTranscript={(txt) =>
+                        setInstruction((prev) => (prev ? `${prev.trim()} ${txt}` : txt))
                       }
-                      className="w-full rounded-2xl bg-black/45 border border-white/15 px-4 py-3.5 pr-16 text-base text-white placeholder:text-white/35 focus:outline-none focus:border-purple-400 leading-relaxed"
+                      onError={(msg) => setVoiceError(msg)}
                     />
-                    <div className="absolute right-3 bottom-3">
-                      <VoiceMicButton
-                        locale={locale}
-                        size="md"
-                        onTranscript={(txt) =>
-                          setInstruction((prev) => (prev ? `${prev.trim()} ${txt}` : txt))
-                        }
-                        onError={(msg) => setVoiceError(msg)}
-                      />
-                    </div>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                  {quickRewrites.map((q) => (
+                  {quickRewrites.slice(0, 4).map((q) => (
                     <button
                       key={q}
                       type="button"
                       onClick={() => setInstruction(q)}
-                      className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-purple-500/20 border border-white/10 text-sm text-white/85"
+                      className="px-4 py-2.5 rounded-xl bg-white/[0.06] hover:bg-purple-500/25 border border-white/10 text-sm font-medium text-white/90"
                     >
                       {q}
                     </button>
@@ -242,12 +229,10 @@ export function ScriptAdjustDrawer({
                     onVoiceRewrite(instruction.trim());
                     setInstruction('');
                   }}
-                  className="w-full py-4 rounded-2xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 disabled:opacity-40"
+                  className="w-full py-4 rounded-2xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white font-black text-base flex items-center justify-center gap-2 disabled:opacity-40"
                 >
                   {isBusy ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />}
-                  <span>
-                    {locale === 'en' ? 'Apply edit (2 CR)' : 'Применить правку (2 CR)'}
-                  </span>
+                  <span>{locale === 'en' ? 'Apply' : 'Применить'}</span>
                 </button>
               </div>
             )}
@@ -255,12 +240,7 @@ export function ScriptAdjustDrawer({
             {/* HOOKS */}
             {tab === 'hook' && (
               <div className="space-y-3">
-                <p className="text-sm text-white/70">
-                  {locale === 'en'
-                    ? 'Switch between ready hooks instantly for free (0 CR).'
-                    : 'Мгновенная замена хука из готовых вариантов — бесплатно (0 CR).'}
-                </p>
-                <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
                   {hookVariants.map((hv, idx) => {
                     const active = hv.text === activeHookText;
                     return (
@@ -277,11 +257,7 @@ export function ScriptAdjustDrawer({
                             : 'bg-white/[0.04] border-white/10 text-white/90 hover:bg-white/[0.08]'
                         }`}
                       >
-                        <div className="flex items-center justify-between text-xs font-bold text-purple-300 mb-1.5">
-                          <span>{hv.angle}</span>
-                          {active && <span className="text-emerald-300">{locale === 'en' ? 'Active' : 'Выбран'}</span>}
-                        </div>
-                        <p className="text-sm sm:text-base leading-relaxed">{hv.text}</p>
+                        <p className="text-base leading-relaxed font-medium">{hv.text}</p>
                       </button>
                     );
                   })}
@@ -290,10 +266,10 @@ export function ScriptAdjustDrawer({
                   type="button"
                   disabled={isBusy}
                   onClick={onGenerateMoreHooks}
-                  className="w-full py-3.5 rounded-2xl bg-white/[0.06] hover:bg-white/12 border border-white/15 text-sm font-bold text-cyan-300 flex items-center justify-center gap-2"
+                  className="w-full py-4 rounded-2xl bg-white/[0.07] hover:bg-white/12 border border-white/15 text-base font-bold text-cyan-300 flex items-center justify-center gap-2"
                 >
-                  {isBusy ? <Loader2 size={16} className="animate-spin" /> : <Wand2 size={16} />}
-                  <span>{locale === 'en' ? 'Generate 5 more hooks (2 CR)' : 'Придумать ещё 5 хуков (2 CR)'}</span>
+                  {isBusy ? <Loader2 size={17} className="animate-spin" /> : <Wand2 size={17} />}
+                  <span>{locale === 'en' ? 'More hooks' : 'Ещё 5 вариантов'}</span>
                 </button>
               </div>
             )}

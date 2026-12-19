@@ -131,25 +131,25 @@ export default function IdeaCard({
         </button>
       </div>
 
-      {/* Title & Readable Rationale */}
+      {/* Title & Short Rationale */}
       <div className="relative z-10 space-y-2.5 flex-1">
-        <h3 className="text-lg sm:text-xl font-black text-white leading-snug tracking-tight">
+        <h3 className="text-xl font-black text-white leading-snug tracking-tight">
           {idea.topic_title}
         </h3>
         {idea.rationale && (
-          <p className="text-sm text-white/70 leading-relaxed line-clamp-3">
+          <p className="text-base text-white/70 leading-relaxed line-clamp-2">
             {idea.rationale}
           </p>
         )}
       </div>
 
-      {/* Single Clear Primary CTA (Zero Choice Paralysis) */}
+      {/* Single Clear Primary CTA */}
       <motion.button
         type="button"
         onClick={handleOpenMagic}
         disabled={isTransferring}
         whileTap={{ scale: 0.98 }}
-        className={`relative z-10 w-full py-3.5 px-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 transition-all border ${
+        className={`relative z-10 w-full h-14 px-4 rounded-2xl font-black text-base flex items-center justify-center gap-2 transition-all border ${
           isTransferring
             ? 'bg-purple-600 text-white border-purple-400'
             : 'bg-white text-black border-white hover:bg-gradient-to-r hover:from-purple-500 hover:to-cyan-400 hover:text-white hover:border-transparent'
@@ -157,13 +157,13 @@ export default function IdeaCard({
       >
         {isTransferring ? (
           <>
-            <Loader2 className="w-4 h-4 animate-spin" />
-            <span>{locale === 'ru' ? 'Запускаю магию…' : 'Starting magic…'}</span>
+            <Loader2 className="w-5 h-5 animate-spin" />
+            <span>{locale === 'ru' ? 'Создаю…' : 'Starting…'}</span>
           </>
         ) : (
           <>
-            <span>{locale === 'ru' ? 'Сделать сценарий' : 'Create script'}</span>
-            <ArrowRight className="w-4 h-4" />
+            <span>{locale === 'ru' ? 'Создать' : 'Create'}</span>
+            <ArrowRight className="w-5 h-5" />
           </>
         )}
       </motion.button>

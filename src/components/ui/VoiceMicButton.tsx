@@ -194,10 +194,10 @@ export function VoiceMicButton({
 
   const sizeClasses =
     size === 'lg'
-      ? 'h-12 px-4 rounded-2xl text-xs gap-2'
+      ? 'h-12 px-4 rounded-2xl text-sm gap-2'
       : size === 'sm'
         ? 'h-9 px-2.5 rounded-xl text-xs gap-1.5'
-        : 'h-10 px-3 rounded-xl text-xs gap-1.5';
+        : 'h-11 px-3.5 rounded-xl text-sm gap-1.5';
 
   const iconSize = size === 'lg' ? 18 : size === 'sm' ? 14 : 16;
 

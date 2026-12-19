@@ -239,43 +239,22 @@ export default function IdeasPage() {
       {/* Top flow indicator */}
       <StatusStepper currentStep="idea" />
 
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white leading-tight">
-            {activeTab === 'new'
-              ? (locale === 'ru' ? 'Идеи для роликов' : 'Video Ideas')
-              : activeTab === 'archived'
-              ? (locale === 'ru' ? 'Сохранённые' : 'Saved')
-              : (locale === 'ru' ? 'Отработанные' : 'Used')}
-          </h1>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => router.push('/app/reels-studio')}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white hover:brightness-110 transition-all text-sm font-bold shadow-lg"
-            >
-              <Sparkles size={15} />
-              <span>{locale === 'ru' ? 'Студия' : 'Studio'}</span>
-            </button>
-
-            {isDnaComplete && activeTab === 'new' && (
-              <button
-                onClick={() => setShowDnaEditor(!showDnaEditor)}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/[0.06] border border-white/15 text-white/80 hover:text-white hover:border-purple-400/50 transition-all text-sm font-bold"
-              >
-                <Dna size={15} className={showDnaEditor ? 'text-purple-400 animate-pulse' : ''} />
-                <span>{showDnaEditor ? (locale === 'ru' ? 'Скрыть профиль' : 'Hide') : (locale === 'ru' ? 'Профиль' : 'Profile')}</span>
-              </button>
-            )}
-          </div>
-        </div>
-        <p className="text-sm text-white/55">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white leading-tight">
           {activeTab === 'new'
-            ? (locale === 'ru' ? 'Нажмите на любую тему — ИИ сам соберёт готовый сценарий.' : 'Tap any idea — AI builds the full script automatically.')
+            ? (locale === 'ru' ? 'Идеи' : 'Ideas')
             : activeTab === 'archived'
-            ? (locale === 'ru' ? 'Ваши отложенные идеи' : 'Your saved ideas')
-            : (locale === 'ru' ? 'Темы, по которым уже создан сценарий' : 'Ideas already turned into scripts')}
-        </p>
+            ? (locale === 'ru' ? 'Сохранённые' : 'Saved')
+            : (locale === 'ru' ? 'Готовые' : 'Used')}
+        </h1>
+
+        <button
+          onClick={() => router.push('/app/reels-studio')}
+          className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white hover:brightness-110 transition-all text-base font-bold shadow-lg shrink-0"
+        >
+          <Sparkles size={17} />
+          <span>{locale === 'ru' ? 'Студия' : 'Studio'}</span>
+        </button>
       </div>
 
 
@@ -379,7 +358,7 @@ export default function IdeasPage() {
 
       <div className="flex border-b border-white/10 gap-6">
         {tabs.map((tab) => (
-          <button key={tab.id} onClick={() => setActiveTab(tab.id as any)} className={`flex items-center gap-2 py-4 text-sm font-bold transition-all relative ${activeTab === tab.id ? 'text-white' : 'text-white/45 hover:text-white/80'}`}>
+          <button key={tab.id} onClick={() => setActiveTab(tab.id as any)} className={`flex items-center gap-2 py-4 text-base font-bold transition-all relative ${activeTab === tab.id ? 'text-white' : 'text-white/45 hover:text-white/80'}`}>
             {tab.icon} {tab.label}
             {activeTab === tab.id && <motion.div layoutId="activeTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-purple-400" />}
           </button>
