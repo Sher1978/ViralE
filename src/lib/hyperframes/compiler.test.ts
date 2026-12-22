@@ -62,5 +62,32 @@ describe('HyperFrames Compiler', () => {
     expect(html).toContain('data-type="chart"');
     expect(html).toContain('data-type="comparison_card"');
     expect(html).toContain('data-type="tweet_card"');
+    expect(html).not.toContain("borderRadius: '50%'");
+  });
+
+  it('renders light theme presets cleanly without hardcoded dark body or overlay fallbacks', () => {
+    const lightPreset = SYSTEM_SKILL_PRESETS.find((p) => p.design_tokens.themeMode === 'light')!;
+    expect(lightPreset).toBeTruthy();
+    const demo = buildDemoTimelineForSkill(lightPreset);
+    const html = compileTimelineToHyperframesHtml(demo, { mode: 'preview' });
+
+    expect(html).toContain('data-theme-mode="light"');
+    expect(html).toContain(`background: ${lightPreset.design_tokens.palette.backgroundPrimary}`);
+    expect(html).not.toContain('rgba(4,7,18,0.58)');
+    expect(html).not.toContain("borderRadius: '50%'");
+  });
+
+  it('supports new procedural background patterns across presets', () => {
+    const patterns = ['mesh_gradient', 'film_grain', 'paper_texture', 'concentric_waves', 'spotlight_studio'] as const;
+    for (const pattern of patterns) {
+      const base = SYSTEM_SKILL_PRESETS[0];
+      const timeline = buildDemoTimelineForSkill({
+        ...base,
+        design_tokens: { ...base.design_tokens, backgroundPattern: pattern },
+      });
+      const html = compileTimelineToHyperframesHtml(timeline, { mode: 'preview' });
+      expect(html).toContain('#bg-pattern');
+      expect(html.length).toBeGreaterThan(2000);
+    }
   });
 });

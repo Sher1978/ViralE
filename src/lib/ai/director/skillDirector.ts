@@ -174,9 +174,20 @@ ${assetsBlock}
 
 ### ${modeRules}
 - Длительность ролика: ${durationSec.toFixed(2)} сек. Не выходи за пределы [0, ${durationSec.toFixed(2)}].
-- Safe Zones: верхняя зона под цитаты (y >= 96px), нижняя зона субтитров (y = 78-84%), правый край x <= 940px.
+- КРИТИЧЕСКИЕ ПРАВИЛА КАЧЕСТВЕННОГО МОНТАЖА (OUT-OF-THE-BOX REELS):
+  * СМЫСЛ ПРЕВЫШЕ ВСЕГО: НИКОГДА не добавляй \`chart\` или \`stat_callout\`, если в конкретной фразе транскрипта НЕТ реальных чисел или процентов! Не выдумывай цифры (+300%, графики роста и т.д.).
+  * НИКОГДА не добавляй \`comparison_card\`, если в фразе нет явного противопоставления ("было / стало", "ошибка / правильно", "вместо").
+  * НИКОГДА не добавляй \`list\`, если спикер не перечисляет шаги/причины/пункты.
+  * Для обычной разговорной речи без цифр используй:
+    1) чистые короткие \`kinetic_quote\` (3–7 ударных слов из речи с 1–2 \`highlightKeywords\`);
+    2) контекстный B-Roll (\`add_broll_clip\` с точным английским запросом под метафору);
+    3) лаконичные \`icon_badge\` с коротким тезисом и релевантным \`iconName\` (trend | clock | warning | check | lightbulb | target | zap | shield);
+    4) «воздух» — в режиме \`talking_head\` 30–40% хронометража спикер должен оставаться чистым в кадре с плавным зумом, без лишних карточек!
+  * НЕ используй \`scale_to_circle\` (овальная рамка некрасиво режет лицо). Предпочитай \`micro_zoom\`, \`punch_zoom\`, \`floating_hud\` и \`split_top_bottom\`.
+  * Разнообразие: не ставь два одинаковых \`layoutMode\` подряд, чередуй \`floating_hud\`, \`split_screen\` и \`full_slide\` (только для ключевой кульминации).
+- Safe Zones: верхняя зона (y >= 110px), нижняя зона субтитров (y = 78-84%), правый край x <= 960px.
 - Уточнения клиента: ${JSON.stringify(clarifications || {})}
-- Доп. пожелание: ${userPrompt || 'Максимальное удержание внимания с первой секунды.'}`;
+- Доп. пожелание: ${userPrompt || 'Максимальное удержание внимания, чистый современный дизайн уровня топовых Reels/Shorts без лишнего визуального шума.'}`;
 }
 
 export async function runSkillDrivenDirector(params: RunSkillDirectorParams): Promise<ViraliTimeline> {
@@ -375,29 +386,72 @@ ${wordsTranscript.slice(0, 10000)}
     }
   }
 
-  // 3. Procedural Safety Fallback if no AI returned items
+  // 3. Procedural Safety Fallback: clean, relevant editorial beats (never fake stats or charts)
   if (cameraTrack.length === 0 && rawBRollRequests.length === 0 && overlayScenes.length === 0) {
-    const interval = params.skill.pacing_metrics?.avgCutIntervalSec || 3.5;
-    const textChunk = params.words.slice(0, 6).map((w) => w.word).join(' ') || 'Главный инсайт';
-    overlayScenes.push({
-      id: 'proc_ov_1',
-      startSec: 0.3,
-      endSec: Math.min(params.durationSec, interval + 0.5),
-      type: 'kinetic_quote',
-      layoutMode: 'floating_hud',
-      visualSeed: 12,
-      props: {
-        quoteText: textChunk,
-        highlightKeywords: [params.words[0]?.word || 'Главный'],
-      },
-    });
+    const interval = Math.max(3.0, params.skill.pacing_metrics?.avgCutIntervalSec || 3.6);
+    const w = params.words || [];
+    const chunk1 = w.slice(0, 6).map((x) => x.word).join(' ').trim();
+    const chunk2 = w.slice(6, 12).map((x) => x.word).join(' ').trim();
+    const chunk3 = w.slice(12, 18).map((x) => x.word).join(' ').trim();
+
+    if (chunk1) {
+      overlayScenes.push({
+        id: 'proc_ov_1',
+        startSec: 0.2,
+        endSec: Math.min(params.durationSec, interval),
+        type: 'kinetic_quote',
+        layoutMode: 'floating_hud',
+        visualSeed: 11,
+        props: {
+          quoteText: chunk1,
+          highlightKeywords: [w[Math.min(2, w.length - 1)]?.word || w[0]?.word || ''],
+        },
+      });
+    }
+    if (params.durationSec > interval + 1.5 && chunk2) {
+      overlayScenes.push({
+        id: 'proc_ov_2',
+        startSec: Number((interval + 0.1).toFixed(2)),
+        endSec: Math.min(params.durationSec, interval * 2),
+        type: 'icon_badge',
+        layoutMode: 'floating_hud',
+        visualSeed: 47,
+        props: {
+          iconName: 'lightbulb',
+          title: chunk2,
+        },
+      });
+    }
+    if (params.durationSec > interval * 2 + 1.5 && chunk3) {
+      overlayScenes.push({
+        id: 'proc_ov_3',
+        startSec: Number((interval * 2 + 0.1).toFixed(2)),
+        endSec: Math.min(params.durationSec, interval * 3),
+        type: 'kinetic_quote',
+        layoutMode: 'full_slide',
+        visualSeed: 73,
+        props: {
+          quoteText: chunk3,
+          highlightKeywords: [chunk3.split(/\s+/).slice(-1)[0] || ''],
+        },
+      });
+    }
+    if (params.inputMode === 'talking_head') {
+      cameraTrack.push({
+        id: 'proc_cam_1',
+        startSec: 0,
+        durationSec: Math.min(params.durationSec, 3.5),
+        action: 'punch_zoom',
+        targetScale: 1.07,
+      });
+    }
     if (params.inputMode !== 'talking_head') {
       rawBRollRequests.push({
         id: 'proc_br_1',
         startSec: 0,
         endSec: params.durationSec,
         source: params.brandAssets.length > 0 ? 'brand_asset' : 'pexels_search',
-        queryOrPrompt: 'minimal dark technology motion background',
+        queryOrPrompt: 'minimal editorial aesthetic background',
         layout: 'full_screen',
         kenBurns: 'zoom_in',
       });
@@ -438,5 +492,8 @@ ${wordsTranscript.slice(0, 10000)}
     overlayScenes,
   };
 
-  return validateAndFixTimeline(draftTimeline, params.skill.pacing_metrics, { applyAnticipation: true });
+  return validateAndFixTimeline(draftTimeline, params.skill.pacing_metrics, {
+    applyAnticipation: true,
+    enforceSemanticGating: true,
+  });
 }

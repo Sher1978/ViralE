@@ -94,13 +94,13 @@ export const KineticQuote: React.FC<KineticQuoteProps> = ({ props, visualSeed, g
           return (
             <span
               key={`${word}-${idx}`}
-              className="inline-block transition-all duration-150 rounded px-1"
+              className="inline-block rounded px-1"
               style={{
                 transform: `scale(${wordScale})`,
                 opacity: wordOpacity,
                 filter: `blur(${wordBlur}px)`,
                 color: isKeyword ? themeStyles.accentPrimary : themeStyles.textPrimary,
-                textShadow: isKeyword ? `0 0 15px ${themeStyles.accentPrimary}88` : 'none',
+                textShadow: isKeyword ? `0 0 15px ${themeStyles.accentPrimary}66` : 'none',
                 fontWeight: isKeyword ? 900 : 700
               }}
             >

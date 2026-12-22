@@ -19,9 +19,10 @@ export const ComparisonCard: React.FC<ElementProps> = ({ props, visualSeed = 42,
   const rotation = ((visualSeed % 5) - 2) * (1 + globalJitter);
 
   const beforeTitle = props.beforeTitle || 'Было';
-  const beforeValue = props.beforeValue || 'Ручной долгий монтаж';
+  const beforeValue = props.beforeValue || props.beforeText || '';
   const afterTitle = props.afterTitle || 'Стало';
-  const afterValue = props.afterValue || 'AI Motion за 3 секунды';
+  const afterValue = props.afterValue || props.afterText || '';
+  if (!beforeValue && !afterValue) return null;
 
   return (
     <div

@@ -115,7 +115,17 @@ export interface DynamicThemeConfig {
     textMuted: string;
   };
   cardGeometry: 'rounded_modern' | 'sharp_brutalist' | 'pill_soft' | 'minimal_borderless' | 'hud_tech';
-  backgroundPattern: 'aurora_ring' | 'tech_grid' | 'minimal_dots' | 'clean_gradient' | 'diagonal_mesh';
+  backgroundPattern:
+    | 'aurora_ring'
+    | 'tech_grid'
+    | 'minimal_dots'
+    | 'clean_gradient'
+    | 'diagonal_mesh'
+    | 'mesh_gradient'
+    | 'film_grain'
+    | 'paper_texture'
+    | 'concentric_waves'
+    | 'spotlight_studio';
   defaultSpeakerLayout: 'pip_circle_left' | 'pip_rounded_right' | 'split_top_bottom' | 'floating_overlay' | 'full_cutaway';
   chartVariant: ChartVariant;
   animationCurve: 'snappy_spring' | 'smooth_editorial' | 'kinetic_bounce';

@@ -13,9 +13,12 @@ import {
   Wand2,
   FolderOpen,
   Brain,
+  Palette,
+  Save,
 } from 'lucide-react';
 import { HyperFramesPreview } from '@/components/studio/HyperFramesPreview';
-import type { UserMontageSkill, SkillBrandAsset } from '@/lib/types/montageSkill';
+import { SYSTEM_SKILL_PRESETS } from '@/lib/skills/systemPresets';
+import type { UserMontageSkill, SkillBrandAsset, SkillDesignTokens } from '@/lib/types/montageSkill';
 import type { ViraliTimeline } from '@/lib/types/viraliTimeline';
 
 interface SkillStudioModalProps {
@@ -25,15 +28,53 @@ interface SkillStudioModalProps {
   onSkillSaved: (skill: UserMontageSkill) => void;
 }
 
-type StudioTab = 'references' | 'grill_me' | 'assets' | 'memory';
+type StudioTab = 'references' | 'style' | 'grill_me' | 'assets' | 'memory';
 
-const MAX_VERCEL_UPLOAD_BYTES = 3 * 1024 * 1024;
+const CYRILLIC_FONT_OPTIONS = [
+  'Manrope',
+  'Inter',
+  'Onest',
+  'Unbounded',
+  'Montserrat',
+  'Space Grotesk',
+  'Playfair Display',
+  'Cormorant Garamond',
+  'JetBrains Mono',
+  'Oswald',
+];
+
+const BACKGROUND_PATTERN_OPTIONS: Array<{ value: SkillDesignTokens['backgroundPattern']; label: string }> = [
+  { value: 'mesh_gradient', label: 'Mesh-градиент' },
+  { value: 'paper_texture', label: 'Бумага (журнальный)' },
+  { value: 'film_grain', label: 'Плёночное зерно' },
+  { value: 'spotlight_studio', label: 'Студийный свет' },
+  { value: 'concentric_waves', label: 'Мягкие волны' },
+  { value: 'aurora_ring', label: 'Аврора' },
+  { value: 'minimal_dots', label: 'Минимал-точки' },
+  { value: 'tech_grid', label: 'Тонкая сетка' },
+  { value: 'diagonal_mesh', label: 'Диагональ' },
+  { value: 'clean_gradient', label: 'Чистый градиент' },
+];
+
+const CARD_GEOMETRY_OPTIONS: Array<{ value: SkillDesignTokens['cardGeometry']; label: string }> = [
+  { value: 'rounded_modern', label: 'Мягкие карточки' },
+  { value: 'minimal_borderless', label: 'Воздушный (без рамок)' },
+  { value: 'pill_soft', label: 'Округлые pill' },
+  { value: 'sharp_brutalist', label: 'Строгие углы' },
+  { value: 'hud_tech', label: 'Tech HUD' },
+];
+
+const MAX_VERCEL_UPLOAD_BYTES = 1.2 * 1024 * 1024;
 
 function getSafePreviewUrl(url: string): string {
   if (!url || url.startsWith('/') || url.startsWith('blob:') || url.startsWith('data:')) {
     return url;
   }
-  if (url.includes('.r2.dev/') || url.includes('.r2.cloudflarestorage.com/')) {
+  if (
+    url.includes('.r2.dev/') ||
+    url.includes('.r2.cloudflarestorage.com/') ||
+    url.includes('.supabase.co/')
+  ) {
     return `/api/media/proxy?url=${encodeURIComponent(url)}`;
   }
   return url;
@@ -52,7 +93,7 @@ async function compressImageIfNeeded(file: File): Promise<File> {
         el.onerror = reject;
         el.src = objectUrl;
       });
-      const maxDim = 1920;
+      const maxDim = 1600;
       const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
       const width = Math.max(1, Math.round(img.width * scale));
       const height = Math.max(1, Math.round(img.height * scale));
@@ -63,7 +104,7 @@ async function compressImageIfNeeded(file: File): Promise<File> {
       if (!ctx) return file;
       ctx.drawImage(img, 0, 0, width, height);
       const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, 'image/jpeg', 0.85)
+        canvas.toBlob(resolve, 'image/jpeg', 0.82)
       );
       if (!blob) return file;
       const safeName = file.name.replace(/\.[^.]+$/, '') + '.jpg';
@@ -103,6 +144,8 @@ export const SkillStudioModal: React.FC<SkillStudioModalProps> = ({
   const [skillName, setSkillName] = useState('');
   const [youtubeUrls, setYoutubeUrls] = useState<string[]>(['']);
   const [screenshotUrls, setScreenshotUrls] = useState<string[]>([]);
+  const [localPreviews, setLocalPreviews] = useState<Record<string, string>>({});
+  const [isDraggingScreens, setIsDraggingScreens] = useState(false);
   const [userNotes, setUserNotes] = useState('');
   const [uploadingScreens, setUploadingScreens] = useState(false);
   const [extracting, setExtracting] = useState(false);
@@ -118,13 +161,96 @@ export const SkillStudioModal: React.FC<SkillStudioModalProps> = ({
   const [uploadingAsset, setUploadingAsset] = useState(false);
   const [newRuleText, setNewRuleText] = useState('');
 
+  // Custom Brand Style editor state (saved per user in user_montage_skills)
+  const [styleDraft, setStyleDraft] = useState<SkillDesignTokens | null>(null);
+  const [styleMarkdown, setStyleMarkdown] = useState('');
+  const [styleIsDefault, setStyleIsDefault] = useState(false);
+  const [savingStyle, setSavingStyle] = useState(false);
+  const [styleSavedNotice, setStyleSavedNotice] = useState(false);
+
   useEffect(() => {
     setActiveSkill(initialSkill);
     if (initialSkill) {
       setSkillName(initialSkill.name);
+      setStyleDraft(initialSkill.design_tokens ? JSON.parse(JSON.stringify(initialSkill.design_tokens)) : null);
+      setStyleMarkdown(initialSkill.skill_markdown || '');
+      setStyleIsDefault(Boolean(initialSkill.is_default));
       loadSkillDetails(initialSkill.id);
+    } else {
+      setStyleDraft(JSON.parse(JSON.stringify(SYSTEM_SKILL_PRESETS[0].design_tokens)));
+      setStyleMarkdown('');
+      setStyleIsDefault(false);
     }
   }, [initialSkill]);
+
+  useEffect(() => {
+    if (activeSkill?.design_tokens) {
+      setStyleDraft(JSON.parse(JSON.stringify(activeSkill.design_tokens)));
+      setStyleMarkdown(activeSkill.skill_markdown || '');
+      setStyleIsDefault(Boolean(activeSkill.is_default));
+    }
+  }, [activeSkill?.id]);
+
+  const handleSaveCustomStyle = async () => {
+    if (!styleDraft) return;
+    setSavingStyle(true);
+    setError(null);
+    setStyleSavedNotice(false);
+    try {
+      const isPresetOrNew = !activeSkill || activeSkill.id.startsWith('preset_');
+      const finalName = skillName.trim() || (activeSkill ? `${activeSkill.name} (Мой стиль)` : 'Мой фирменный стиль');
+
+      const res = isPresetOrNew
+        ? await fetch('/api/skills', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: finalName,
+              description: activeSkill?.description || 'Персональный фирменный стиль',
+              skill_markdown: styleMarkdown,
+              pacing_metrics: activeSkill?.pacing_metrics,
+              design_tokens: styleDraft,
+              scene_recipes: activeSkill?.scene_recipes || [],
+              layout_grammar: activeSkill?.layout_grammar,
+              learned_rules: activeSkill?.learned_rules || [],
+              is_default: styleIsDefault,
+            }),
+          })
+        : await fetch(`/api/skills/${activeSkill.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: finalName,
+              skill_markdown: styleMarkdown,
+              design_tokens: styleDraft,
+              is_default: styleIsDefault,
+            }),
+          });
+
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.skill) {
+        throw new Error(data.error || 'Не удалось сохранить стиль');
+      }
+      setActiveSkill(data.skill);
+      setSkillName(data.skill.name);
+      if (data.demoTimeline) {
+        setDemoTimeline(data.demoTimeline);
+      } else {
+        loadSkillDetails(data.skill.id);
+      }
+      setStyleSavedNotice(true);
+      onSkillSaved(data.skill);
+    } catch (e: any) {
+      setError(e.message || 'Ошибка сохранения стиля');
+    } finally {
+      setSavingStyle(false);
+    }
+  };
+
+  const updatePaletteField = (field: keyof SkillDesignTokens['palette'], value: string) => {
+    setStyleDraft((prev) => (prev ? { ...prev, palette: { ...prev.palette, [field]: value } } : prev));
+    setStyleSavedNotice(false);
+  };
 
   const loadSkillDetails = async (id: string) => {
     try {
@@ -170,8 +296,13 @@ export const SkillStudioModal: React.FC<SkillStudioModalProps> = ({
     }
   };
 
-  const handleScreenshotUpload = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
+  const handleScreenshotUpload = async (files: FileList | File[] | null) => {
+    if (!files) return;
+    const list = Array.from(files).filter((f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|heic|avif)$/i.test(f.name));
+    if (list.length === 0) {
+      setError('Выберите файл изображения (PNG, JPG, WebP).');
+      return;
+    }
     const remaining = 5 - screenshotUrls.length;
     if (remaining <= 0) {
       setError('Можно загрузить максимум 5 скриншотов.');
@@ -182,19 +313,28 @@ export const SkillStudioModal: React.FC<SkillStudioModalProps> = ({
     const errors: string[] = [];
     try {
       const next: string[] = [...screenshotUrls];
-      for (const rawFile of Array.from(files).slice(0, remaining)) {
+      const nextPreviews: Record<string, string> = { ...localPreviews };
+      for (const rawFile of list.slice(0, remaining)) {
         const file = await compressImageIfNeeded(rawFile);
+        const safeName = (file.name || 'screenshot.png').replace(/[^a-zA-Z0-9._-]/g, '_');
+        const uploadFile = safeName === file.name ? file : new File([file], safeName, { type: file.type || 'image/png' });
         const form = new FormData();
-        form.append('file', file);
-        form.append('path', `skills/refs/${Date.now()}_${file.name}`);
+        form.append('file', uploadFile);
+        form.append('path', `skills/refs/${Date.now()}_${safeName}`);
         const res = await fetch('/api/storage/upload', { method: 'POST', body: form });
         const data = await parseUploadResponse(res);
         if (res.ok && data.url) {
           next.push(data.url);
+          try {
+            nextPreviews[data.url] = URL.createObjectURL(uploadFile);
+          } catch {
+            // fallback to proxied remote url
+          }
         } else {
           errors.push(`${rawFile.name}: ${data.error || 'не удалось загрузить'}`);
         }
       }
+      setLocalPreviews(nextPreviews);
       setScreenshotUrls(next);
       if (errors.length > 0) {
         setError(`Ошибка загрузки скриншотов — ${errors.join('; ')}`);
@@ -205,6 +345,28 @@ export const SkillStudioModal: React.FC<SkillStudioModalProps> = ({
       setUploadingScreens(false);
     }
   };
+
+  // Support Ctrl+V paste of screenshots right into the modal!
+  useEffect(() => {
+    if (!isOpen || activeTab !== 'references') return;
+    const onPaste = (ev: ClipboardEvent) => {
+      const items = ev.clipboardData?.items;
+      if (!items) return;
+      const pastedImages: File[] = [];
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith('image/')) {
+          const f = item.getAsFile();
+          if (f) pastedImages.push(f);
+        }
+      }
+      if (pastedImages.length > 0) {
+        ev.preventDefault();
+        handleScreenshotUpload(pastedImages);
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  });
 
   const handleExtractSkill = async () => {
     setExtracting(true);
@@ -353,12 +515,13 @@ export const SkillStudioModal: React.FC<SkillStudioModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
           {[
-            { id: 'references', label: 'Из референсов', icon: Link2 },
-            { id: 'grill_me', label: 'Grill Me (60с)', icon: Wand2 },
-            { id: 'assets', label: 'Ассеты стиля', icon: FolderOpen, disabled: !activeSkill || activeSkill.id.startsWith('preset_') },
-            { id: 'memory', label: 'Память скилла', icon: Brain, disabled: !activeSkill || activeSkill.id.startsWith('preset_') },
+            { id: 'references', label: 'Референсы', icon: Link2 },
+            { id: 'style', label: 'Стиль и цвета', icon: Palette, disabled: !styleDraft },
+            { id: 'grill_me', label: 'Grill Me', icon: Wand2 },
+            { id: 'assets', label: 'Ассеты', icon: FolderOpen, disabled: !activeSkill || activeSkill.id.startsWith('preset_') },
+            { id: 'memory', label: 'Память', icon: Brain, disabled: !activeSkill || activeSkill.id.startsWith('preset_') },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -440,13 +603,26 @@ export const SkillStudioModal: React.FC<SkillStudioModalProps> = ({
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-[11px] font-bold text-white/60 block">Скриншоты референса (до 5 шт.)</label>
-                  <label className="flex items-center justify-center gap-2 p-4 rounded-2xl border border-dashed border-white/20 bg-white/[0.02] hover:bg-white/[0.05] cursor-pointer text-xs text-white/70">
-                    {uploadingScreens ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={16} />}
-                    <span>{uploadingScreens ? 'Загрузка...' : `Загрузить скриншоты (${screenshotUrls.length}/5)`}</span>
+                  <label className="text-xs font-bold text-white/75 block">Скриншоты референса (до 5 шт. · можно перетащить или Ctrl+V)</label>
+                  <label
+                    onDragOver={(e) => { e.preventDefault(); setIsDraggingScreens(true); }}
+                    onDragLeave={() => setIsDraggingScreens(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setIsDraggingScreens(false);
+                      handleScreenshotUpload(e.dataTransfer.files);
+                    }}
+                    className={`flex items-center justify-center gap-2.5 p-5 rounded-2xl border-2 border-dashed cursor-pointer text-sm font-medium transition-all ${
+                      isDraggingScreens
+                        ? 'border-purple-400 bg-purple-500/20 text-white'
+                        : 'border-white/25 bg-white/[0.03] hover:bg-white/[0.06] text-white/80'
+                    }`}
+                  >
+                    {uploadingScreens ? <Loader2 size={18} className="animate-spin text-purple-300" /> : <ImagePlus size={18} className="text-purple-300" />}
+                    <span>{uploadingScreens ? 'Загружаю скриншот…' : `Загрузить скриншоты (${screenshotUrls.length}/5)`}</span>
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/*,.heic,.avif,.webp"
                       multiple
                       disabled={uploadingScreens || screenshotUrls.length >= 5}
                       className="hidden"
@@ -458,13 +634,12 @@ export const SkillStudioModal: React.FC<SkillStudioModalProps> = ({
                     />
                   </label>
                   {screenshotUrls.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2.5 pt-1">
                       {screenshotUrls.map((src, i) => (
-                        <div key={i} className="relative w-14 h-20 rounded-lg overflow-hidden border border-white/15 bg-black/40">
+                        <div key={`${src}-${i}`} className="relative w-20 h-28 rounded-xl overflow-hidden border border-white/20 bg-black/50 shadow-lg">
                           <img
-                            src={getSafePreviewUrl(src)}
-                            alt=""
-                            crossOrigin="anonymous"
+                            src={localPreviews[src] || getSafePreviewUrl(src)}
+                            alt={`Референс ${i + 1}`}
                             className="w-full h-full object-cover"
                             onError={(e) => {
                               const img = e.currentTarget;
@@ -477,7 +652,7 @@ export const SkillStudioModal: React.FC<SkillStudioModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setScreenshotUrls(screenshotUrls.filter((_, idx) => idx !== i))}
-                            className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/80 text-white text-[10px]"
+                            className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/85 hover:bg-red-500 text-white text-xs font-bold flex items-center justify-center"
                           >
                             ×
                           </button>
@@ -507,6 +682,246 @@ export const SkillStudioModal: React.FC<SkillStudioModalProps> = ({
                   {extracting ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
                   <span>{extracting ? 'Анализируем референсы...' : 'Создать скилл (15 CR)'}</span>
                 </button>
+              </div>
+            )}
+
+            {activeTab === 'style' && styleDraft && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[11px] font-bold text-white/60 block mb-1">Название вашего стиля</label>
+                    <input
+                      value={skillName}
+                      onChange={(e) => {
+                        setSkillName(e.target.value);
+                        setStyleSavedNotice(false);
+                      }}
+                      placeholder="Мой фирменный стиль"
+                      className="w-full rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-white/60 block mb-1">Режим темы</label>
+                    <select
+                      value={styleDraft.themeMode}
+                      onChange={(e) => {
+                        setStyleDraft({ ...styleDraft, themeMode: e.target.value as SkillDesignTokens['themeMode'] });
+                        setStyleSavedNotice(false);
+                      }}
+                      className="w-full rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-xs text-white"
+                    >
+                      <option value="light">Светлая (журнальная / чистая)</option>
+                      <option value="dark">Тёмная (классика / кино)</option>
+                      <option value="glass_translucent">Стеклянная (Glass)</option>
+                      <option value="neon_high_contrast">Яркий контраст (Neon)</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Color Palette */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {([
+                    { key: 'accentPrimary', label: 'Главный акцент' },
+                    { key: 'accentSecondary', label: 'Второй акцент' },
+                    { key: 'backgroundPrimary', label: 'Фон (верх)' },
+                    { key: 'backgroundSecondary', label: 'Фон (низ)' },
+                    { key: 'textPrimary', label: 'Основной текст' },
+                    { key: 'textMuted', label: 'Вторичный текст' },
+                  ] as const).map((item) => (
+                    <div key={item.key} className="rounded-xl bg-white/[0.03] border border-white/10 p-2 space-y-1">
+                      <span className="text-[10px] font-semibold text-white/60 block">{item.label}</span>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={/^#[0-9a-f]{6}$/i.test(styleDraft.palette[item.key]) ? styleDraft.palette[item.key] : '#38bdf8'}
+                          onChange={(e) => updatePaletteField(item.key, e.target.value)}
+                          className="w-7 h-7 rounded-md cursor-pointer bg-transparent border-0 p-0"
+                        />
+                        <input
+                          value={styleDraft.palette[item.key]}
+                          onChange={(e) => updatePaletteField(item.key, e.target.value)}
+                          className="w-full min-w-0 bg-transparent text-[11px] font-mono text-white focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Fonts */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {([
+                    { key: 'heading', label: 'Шрифт заголовков' },
+                    { key: 'body', label: 'Основной шрифт' },
+                    { key: 'captions', label: 'Шрифт субтитров' },
+                  ] as const).map((f) => (
+                    <div key={f.key}>
+                      <label className="text-[10px] font-bold text-white/60 block mb-1">{f.label}</label>
+                      <select
+                        value={styleDraft.googleFonts[f.key]}
+                        onChange={(e) => {
+                          setStyleDraft({
+                            ...styleDraft,
+                            googleFonts: { ...styleDraft.googleFonts, [f.key]: e.target.value },
+                          });
+                          setStyleSavedNotice(false);
+                        }}
+                        className="w-full rounded-xl bg-black/40 border border-white/10 px-2.5 py-2 text-xs text-white"
+                      >
+                        {CYRILLIC_FONT_OPTIONS.map((font) => (
+                          <option key={font} value={font}>{font}</option>
+                        ))}
+                      </select>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Background & Geometry */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[10px] font-bold text-white/60 block mb-1">Фон / текстура</label>
+                    <select
+                      value={styleDraft.backgroundPattern}
+                      onChange={(e) => {
+                        setStyleDraft({
+                          ...styleDraft,
+                          backgroundPattern: e.target.value as SkillDesignTokens['backgroundPattern'],
+                        });
+                        setStyleSavedNotice(false);
+                      }}
+                      className="w-full rounded-xl bg-black/40 border border-white/10 px-2.5 py-2 text-xs text-white"
+                    >
+                      {BACKGROUND_PATTERN_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-white/60 block mb-1">Стиль карточек / акцентов</label>
+                    <select
+                      value={styleDraft.cardGeometry}
+                      onChange={(e) => {
+                        setStyleDraft({
+                          ...styleDraft,
+                          cardGeometry: e.target.value as SkillDesignTokens['cardGeometry'],
+                        });
+                        setStyleSavedNotice(false);
+                      }}
+                      className="w-full rounded-xl bg-black/40 border border-white/10 px-2.5 py-2 text-xs text-white"
+                    >
+                      {CARD_GEOMETRY_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Subtitles quick customization */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="text-[10px] font-bold text-white/60 block mb-1">Анимация субтитров</label>
+                    <select
+                      value={styleDraft.captionStyle.animation}
+                      onChange={(e) => {
+                        setStyleDraft({
+                          ...styleDraft,
+                          captionStyle: {
+                            ...styleDraft.captionStyle,
+                            animation: e.target.value as SkillDesignTokens['captionStyle']['animation'],
+                          },
+                        });
+                        setStyleSavedNotice(false);
+                      }}
+                      className="w-full rounded-xl bg-black/40 border border-white/10 px-2.5 py-2 text-xs text-white"
+                    >
+                      <option value="karaoke">Karaoke</option>
+                      <option value="pop">Pop</option>
+                      <option value="glow">Glow</option>
+                      <option value="typewriter">Typewriter</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-white/60 block mb-1">Цвет активного слова</label>
+                    <div className="flex items-center gap-2 rounded-xl bg-black/40 border border-white/10 px-2 py-1.5">
+                      <input
+                        type="color"
+                        value={/^#[0-9a-f]{6}$/i.test(styleDraft.captionStyle.activeWordColor) ? styleDraft.captionStyle.activeWordColor : '#facc15'}
+                        onChange={(e) => {
+                          setStyleDraft({
+                            ...styleDraft,
+                            captionStyle: { ...styleDraft.captionStyle, activeWordColor: e.target.value },
+                          });
+                          setStyleSavedNotice(false);
+                        }}
+                        className="w-6 h-6 rounded cursor-pointer bg-transparent border-0 p-0"
+                      />
+                      <span className="text-[11px] font-mono text-white">{styleDraft.captionStyle.activeWordColor}</span>
+                    </div>
+                  </div>
+                  <label className="flex items-center gap-2 text-xs text-white/80 pt-4 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={styleDraft.captionStyle.uppercase}
+                      onChange={(e) => {
+                        setStyleDraft({
+                          ...styleDraft,
+                          captionStyle: { ...styleDraft.captionStyle, uppercase: e.target.checked },
+                        });
+                        setStyleSavedNotice(false);
+                      }}
+                      className="rounded border-white/20"
+                    />
+                    CAPS субтитры
+                  </label>
+                </div>
+
+                {/* Personal instructions saved in skill memory */}
+                <div>
+                  <label className="text-[10px] font-bold text-white/60 block mb-1">Личные правила монтажа (запомнятся для всех ваших роликов)</label>
+                  <textarea
+                    value={styleMarkdown}
+                    onChange={(e) => {
+                      setStyleMarkdown(e.target.value);
+                      setStyleSavedNotice(false);
+                    }}
+                    rows={3}
+                    placeholder="Напр.: без графиков и таблиц, только крупные акценты и чистый спикер, мягкие переходы..."
+                    className="w-full rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-xs text-white"
+                  />
+                </div>
+
+                <label className="flex items-center gap-2 text-xs text-white/80 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={styleIsDefault}
+                    onChange={(e) => {
+                      setStyleIsDefault(e.target.checked);
+                      setStyleSavedNotice(false);
+                    }}
+                    className="rounded border-white/20"
+                  />
+                  Использовать этот стиль по умолчанию для всех моих новых роликов
+                </label>
+
+                <button
+                  type="button"
+                  disabled={savingStyle}
+                  onClick={handleSaveCustomStyle}
+                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-emerald-500 text-white font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:brightness-110 disabled:opacity-50"
+                >
+                  {savingStyle ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+                  <span>
+                    {savingStyle
+                      ? 'Сохраняем...'
+                      : !activeSkill || activeSkill.id.startsWith('preset_')
+                        ? 'Сохранить как мой персональный стиль'
+                        : 'Сохранить стиль и цвета'}
+                  </span>
+                </button>
+                {styleSavedNotice && (
+                  <p className="text-xs text-emerald-400 font-semibold text-center">
+                    Сохранено в вашей памяти стиля — превью справа обновлено!
+                  </p>
+                )}
               </div>
             )}
 

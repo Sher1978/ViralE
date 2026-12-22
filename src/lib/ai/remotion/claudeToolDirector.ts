@@ -25,10 +25,10 @@ export const ANTHROPIC_TOOL_DEFINITIONS: Anthropic.Tool[] = [
         durationSec: { type: 'number', description: 'Duration of the cut action in seconds' },
         action: {
           type: 'string',
-          enum: ['micro_zoom', 'punch_zoom', 'scale_to_circle', 'move_left', 'pip_right'],
-          description: 'Camera action. Use punch_zoom on hooks/punch words; micro_zoom during steady speech; scale_to_circle when side overlays are visible.'
+          enum: ['micro_zoom', 'punch_zoom', 'scale_to_circle', 'move_left', 'pip_right', 'split_screen'],
+          description: 'Camera action. Prefer smooth micro_zoom (1.03-1.05) and gentle punch_zoom (1.07-1.10). Use split_screen when needed for structured data. Avoid scale_to_circle.'
         },
-        targetScale: { type: 'number', description: 'Target camera scale multiplier (e.g. 1.03 for micro_zoom, 1.12 for punch_zoom, 0.45 for scale_to_circle)' }
+        targetScale: { type: 'number', description: 'Target camera scale multiplier (e.g. 1.04 for micro_zoom, 1.08 for punch_zoom)' }
       },
       required: ['startTimeSec', 'durationSec', 'action']
     }
@@ -176,16 +176,17 @@ export async function generateVideoTimelineViaTools({
 Ты — Senior Motion Engineer и Режиссер Монтажа в Remotion, управляющий визуальной режиссурой вертикального видео (9:16) Virali AI.
 
 ### МАНИФЕСТ АРТ-ДИРЕКШЕНА И РЕЖИССУРЫ НАВЫКОВ (TOOL CALLING)
-1. Камера никогда не остается статичной:
-   - В период спокойного монолога вызывай \`trigger_camera_cut\` с \`action: "micro_zoom"\` (\`targetScale: 1.03\`).
-   - На ключевых хуках, цифрах и эмоциональных фразах вызывай \`trigger_camera_cut\` с \`action: "punch_zoom"\` (\`targetScale: 1.12\`).
-   - При активных оверлеях (\`render_chart\`, \`render_list_overlay\`) сдвигай спикера влево или делай Split-Screen.
-2. Оверлеи и компоновка (Safe Zones):
-   - \`render_kinetic_quote\` — для ключевых инсайтов и хуков (layoutMode: "floating_hud" или "split_screen").
-   - \`render_chart\` — при наличии цифр, статистики или процентов (chartVariant: "vertical_bars" | "horizontal_progress" | "radial_gauge").
-   - \`render_list_overlay\` — при перечислении шагов, правил или советов спикера.
-   - \`render_stat_callout\` — при громких метриках (10x, +300%, $100k).
-   - \`render_comparison_card\` — при сравнении "Было / Стало" или "Проблема / Решение".
+1. Плавная живая камера (без дёрганья и без овалов):
+   - В период спокойного монолога вызывай \`trigger_camera_cut\` с \`action: "micro_zoom"\` (\`targetScale: 1.04\`).
+   - На ключевых хуках и эмоциональных акцентах вызывай \`trigger_camera_cut\` с \`action: "punch_zoom"\` (\`targetScale: 1.08\`).
+   - НЕ используй \`scale_to_circle\`; для структурированных данных выбирай \`floating_hud\` или \`split_screen\`.
+2. Релевантные оверлеи (СТРОГО по смыслу речи, никаких выдуманных графиков):
+   - \`render_kinetic_quote\` — основной инструмент для коротких ударных мыслей и хуков (layoutMode: "floating_hud" или "full_slide").
+   - \`render_chart\` — ТОЛЬКО если спикер реально назвал минимум 2 числа/процента для сравнения!
+   - \`render_list_overlay\` — ТОЛЬКО при реальном перечислении шагов, правил или причин.
+   - \`render_stat_callout\` — ТОЛЬКО для конкретной цифры из речи (не выдумывай +300% / 10x).
+   - \`render_comparison_card\` — ТОЛЬКО при явном противопоставлении "Было / Стало" или "Ошибка / Правильно".
+   - Оставляй 30–40% времени чистым кадром спикера без карточек!
 
 Позови все нужные инструменты для формирования полной композиции роликов!
 `;
@@ -313,8 +314,8 @@ export async function generateVideoTimelineViaTools({
             startFrame,
             duration: rawEndSec - startSecWithAnticipation,
             durationFrames: endFrame - startFrame,
-            action: 'scale_to_circle',
-            targetScale: 0.45
+            action: 'split_screen',
+            targetScale: 0.96
           });
         }
       } else if (name === 'render_list_overlay') {

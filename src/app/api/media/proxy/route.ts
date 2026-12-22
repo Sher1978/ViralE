@@ -15,14 +15,17 @@ function getNormalizedContentType(url: string, upstreamType: string | null): str
   if (cleanUrl.endsWith('.webp')) return 'image/webp';
   if (cleanUrl.endsWith('.gif')) return 'image/gif';
   if (cleanUrl.endsWith('.svg')) return 'image/svg+xml';
+  if (cleanUrl.endsWith('.avif')) return 'image/avif';
+  if (cleanUrl.endsWith('.heic')) return 'image/heic';
 
   if (upstreamType && !upstreamType.includes('octet-stream')) {
     return upstreamType;
   }
 
-  // Fallback if upstream sent binary/octet-stream but url contains mp4 query
+  // Fallback if upstream sent binary/octet-stream
   if (url.toLowerCase().includes('.mp4')) return 'video/mp4';
-  return 'video/mp4';
+  if (/\.(png|jpg|jpeg|webp|gif|avif)/i.test(url)) return 'image/png';
+  return 'application/octet-stream';
 }
 
 export async function OPTIONS() {

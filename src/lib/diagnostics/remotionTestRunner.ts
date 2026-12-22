@@ -39,11 +39,11 @@ export function validateRemotionCutSheet(cutSheet: RemotionArchitectCutSheet): V
     });
   }
 
-  // 1. Check side panel coupling (charts/lists MUST be accompanied by scale_to_circle or move_left)
+  // 1. Check side panel coupling only for explicit pip_side_card layout (floating_hud and split_screen stay clean full-bleed)
   bRollElements.forEach((elem) => {
-    if (elem.type === 'chart' || elem.type === 'list') {
+    if (elem.layoutMode === 'pip_side_card') {
       const activeCut = cameraCuts.find(
-        (c) => (c.action === 'scale_to_circle' || c.action === 'move_left') &&
+        (c) => (c.action === 'split_screen' || c.action === 'scale_to_circle' || c.action === 'move_left' || c.action === 'pip_right') &&
                c.startFrame <= elem.endFrame &&
                (c.startFrame + c.durationFrames) >= elem.startFrame
       );
@@ -51,9 +51,9 @@ export function validateRemotionCutSheet(cutSheet: RemotionArchitectCutSheet): V
       if (!activeCut) {
         hasCircleSync = false;
         issues.push({
-          severity: 'error',
+          severity: 'warning',
           code: 'UNCOUPLED_SIDE_CARD',
-          message: `Элемент '${elem.type}' (ID: ${elem.id}) отображается без сдвига спикера в круг! Это приведет к перекрытию лица спикера.`,
+          message: `Элемент '${elem.type}' (ID: ${elem.id}) в режиме pip_side_card отображается без сдвига спикера (split_screen/move_left).`,
           elementId: elem.id,
           frame: elem.startFrame
         });

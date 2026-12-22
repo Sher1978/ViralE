@@ -46,7 +46,17 @@ export interface SkillDesignTokens {
     uppercase: boolean;
   };
   cardGeometry: 'rounded_modern' | 'sharp_brutalist' | 'pill_soft' | 'minimal_borderless' | 'hud_tech';
-  backgroundPattern: 'aurora_ring' | 'tech_grid' | 'minimal_dots' | 'clean_gradient' | 'diagonal_mesh';
+  backgroundPattern:
+    | 'aurora_ring'
+    | 'tech_grid'
+    | 'minimal_dots'
+    | 'clean_gradient'
+    | 'diagonal_mesh'
+    | 'mesh_gradient'
+    | 'film_grain'
+    | 'paper_texture'
+    | 'concentric_waves'
+    | 'spotlight_studio';
   gsapEase: GsapEasePreset;
   sfxProfile: SfxProfile;
   styleName?: string;

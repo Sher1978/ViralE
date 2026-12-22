@@ -28,10 +28,10 @@ const EXTRACTION_PROMPT = `Ты — Senior Motion Director & Design Systems Arch
 2. Извлеки точные визуальные токены (design_tokens):
    - themeMode ("dark" | "light" | "glass_translucent" | "neon_high_contrast")
    - palette (точные HEX: backgroundPrimary, backgroundSecondary, cardSurface rgba, cardBorder rgba, accentPrimary, accentSecondary, textPrimary, textMuted)
-   - googleFonts (heading, body, captions — выбирай шрифты с кириллицей: "Space Grotesk", "Inter", "Montserrat", "Bebas Neue", "JetBrains Mono", "Oswald")
-   - captionStyle (positionY 75-85, fontSize 44-68, activeWordColor HEX, inactiveWordColor HEX, boxBg rgba, animation: "pop" | "karaoke" | "typewriter" | "glow", uppercase boolean)
+   - googleFonts (heading, body, captions — выбирай шрифты с кириллицей: "Space Grotesk", "Inter", "Montserrat", "Manrope", "Onest", "Unbounded", "Playfair Display", "Cormorant Garamond", "JetBrains Mono", "Oswald")
+   - captionStyle (positionY 75-85, fontSize 44-64, activeWordColor HEX, inactiveWordColor HEX, boxBg rgba, animation: "pop" | "karaoke" | "typewriter" | "glow", uppercase boolean)
    - cardGeometry ("rounded_modern" | "sharp_brutalist" | "pill_soft" | "minimal_borderless" | "hud_tech")
-   - backgroundPattern ("aurora_ring" | "tech_grid" | "minimal_dots" | "clean_gradient" | "diagonal_mesh")
+   - backgroundPattern ("mesh_gradient" | "film_grain" | "paper_texture" | "concentric_waves" | "spotlight_studio" | "aurora_ring" | "tech_grid" | "minimal_dots" | "clean_gradient" | "diagonal_mesh")
    - gsapEase ("back.out(1.7)" | "power3.out" | "elastic.out(1, 0.5)")
    - sfxProfile ("minimal" | "punchy" | "cinematic" | "none")
    - styleName (короткое название стиля)
@@ -57,7 +57,7 @@ const EXTRACTION_PROMPT = `Ты — Senior Motion Director & Design Systems Arch
     }
   ],
   "layout_grammar": {
-    "talkingHeadModes": ["full_screen", "pip_circle_left", "split_top_bottom", "floating_hud"],
+    "talkingHeadModes": ["full_screen", "split_top_bottom", "floating_hud"],
     "facelessStrategy": "ai_broll | stock_broll | motion_typography | hybrid",
     "allowReactionGifs": false
   },
@@ -229,11 +229,25 @@ export async function POST(req: NextRequest) {
     for (const imgUrl of screenshotUrls) {
       sourceRefs.push({ type: 'screenshot', url: imgUrl });
       try {
-        const res = await fetch(imgUrl);
+        const { storageService } = await import('@/lib/services/storageService');
+        const readableUrl = await storageService.getSignedUrlIfNeeded(imgUrl);
+        const res = await fetch(readableUrl);
         if (res.ok) {
-          const mimeType = res.headers.get('content-type') || 'image/png';
+          let mimeType = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+          if (!mimeType || mimeType === 'application/octet-stream' || mimeType === 'binary/octet-stream') {
+            const lower = imgUrl.toLowerCase();
+            mimeType = lower.includes('.jpg') || lower.includes('.jpeg')
+              ? 'image/jpeg'
+              : lower.includes('.webp')
+                ? 'image/webp'
+                : lower.includes('.gif')
+                  ? 'image/gif'
+                  : 'image/png';
+          }
           const base64 = Buffer.from(await res.arrayBuffer()).toString('base64');
           parts.push({ inlineData: { mimeType, data: base64 } });
+        } else {
+          console.warn('[SkillExtract] Screenshot fetch non-OK:', res.status, imgUrl);
         }
       } catch (e) {
         console.warn('[SkillExtract] Failed to fetch screenshot:', imgUrl, e);

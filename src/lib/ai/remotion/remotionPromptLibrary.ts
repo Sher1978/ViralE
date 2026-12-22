@@ -20,16 +20,15 @@ To prevent UI clashing or obscuring the speaker's face in vertical video (1080x1
 - Layer 1 (Infographic & Motion Overlays):
   * Top Banner (Kinetic Quotes, Tweets): Anchor at y = 5% (approx 96px from top) - safely above face.
   * Bottom Sheet (Charts, Lists, Stats): Anchor at y = 68% (approx 1300px from top) - safely below chin.
-  * Split-Screen (50/50): Canvas split evenly between speaker and data.
-  * PiP Side Card (Scale to Circle): When an infographic card expands on the right (x = 48%), the speaker video shifts left (scale: 0.45, translateX: -25%, borderRadius: 50%).
-- Layer 2 (Animated Captions & Subtitles): Positioned at y = 85% (approx 1630px).
+  * Split-Screen (50/50): Clean top/bottom split with object-position centered on speaker's face.
+  * Floating Typography / Lower-Third: Preferred for modern Reels — keep speaker full-bleed with airy text accents.
+- Layer 2 (Animated Captions & Subtitles): Positioned at y = 80-84%.
 
-### 3. DYNAMIC Z-AXIS LIVE CAMERA MOTION
-Never keep static camera footage. Keep the frame alive with micro-motions:
-- "micro_zoom": scale moves continuously from 1.0 -> 1.03 during steady speech.
-- "punch_zoom": scale springs instantly from 1.0 -> 1.12 (mass: 0.6, damping: 9) on hooks, stats, and punch words.
-- "scale_to_circle": scale: 0.45, translateX: -25%, borderRadius: 50% when a side card is displayed.
-- "move_left": scale: 0.8, translateX: -30% for side list overlays.
+### 3. SMOOTH Z-AXIS LIVE CAMERA MOTION (NO OVALS, NO JITTER)
+- "micro_zoom": continuous sine ease from current scale -> 1.04 during steady speech.
+- "punch_zoom": overdamped smooth spring -> 1.08 on hooks and key phrases (no bounce).
+- "split_screen": clean rounded frame split without stretching aspect ratio.
+- Avoid "scale_to_circle" on 9:16 video layers.
 
 ### 4. COMPONENT CONTRACTS & LAYOUT MODES
 - Supported Component Types:

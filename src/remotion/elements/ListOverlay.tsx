@@ -9,8 +9,9 @@ export const ListOverlay: React.FC<ElementProps> = ({ props, visualSeed, globalJ
   const themeStyles = getThemeCardStyles(theme);
 
   const randomRotation = ((visualSeed % 7) - 3) * (1 + globalJitter);
-  const title = props.title || 'Главные тезисы';
-  const items = props.items || ['Первый ключевой фактор', 'Второй важный инструмент', 'Финал и призыв к действию'];
+  const title = props.title || '';
+  const items = Array.isArray(props.items) ? props.items.filter(Boolean) : [];
+  if (items.length === 0) return null;
 
   return (
     <div
@@ -20,16 +21,18 @@ export const ListOverlay: React.FC<ElementProps> = ({ props, visualSeed, globalJ
         transform: `rotate(${randomRotation}deg)`
       }}
     >
-      <h3 
-        className="text-xl font-black mb-4 tracking-wider"
-        style={{
-          color: themeStyles.accentPrimary,
-          textTransform: themeStyles.headerTransform,
-          fontFamily: themeStyles.fontFamily
-        }}
-      >
-        {title}
-      </h3>
+      {title && (
+        <h3 
+          className="text-xl font-black mb-4 tracking-wider"
+          style={{
+            color: themeStyles.accentPrimary,
+            textTransform: themeStyles.headerTransform,
+            fontFamily: themeStyles.fontFamily
+          }}
+        >
+          {title}
+        </h3>
+      )}
       <div className="flex flex-col gap-3">
         {items.map((item: string, idx: number) => {
           const itemSpr = spring({

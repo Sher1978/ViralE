@@ -135,10 +135,89 @@ function hasValidOverlayProps(scene: MotionOverlayScene): boolean {
   }
 }
 
+function getWordsInWindow(timeline: ViraliTimeline, startSec: number, endSec: number): string {
+  const words = timeline.words || [];
+  if (words.length === 0) return '';
+  return words
+    .filter((w) => w.endSec >= startSec - 1.5 && w.startSec <= endSec + 1.5)
+    .map((w) => w.word)
+    .join(' ');
+}
+
+function hasRealNumberInText(text: string): boolean {
+  return /\d/.test(text || '');
+}
+
+function hasComparisonCueInText(text: string): boolean {
+  const lower = (text || '').toLowerCase();
+  return /(было|стало|вместо|ошибк|против|разниц|лучше|хуже|чем\s|vs\.?|before|after|instead|mistake|не\s+[^,.]{2,25}\s+а\s+)/i.test(lower);
+}
+
+function applySemanticGate(
+  scene: MotionOverlayScene,
+  timeline: ViraliTimeline,
+  autoFixed: string[]
+): MotionOverlayScene {
+  if (scene.type === 'custom_html') return scene;
+  const windowText = getWordsInWindow(timeline, scene.startSec, scene.endSec);
+  if (!windowText) return scene;
+
+  if (scene.type === 'chart') {
+    const numCount = (windowText.match(/\d+/g) || []).length;
+    if (numCount < 2) {
+      const fallbackText = (scene.props?.title || windowText).split(/\s+/).slice(0, 7).join(' ');
+      autoFixed.push(`Converted irrelevant chart ${scene.id} to kinetic_quote (no numeric comparison in speech)`);
+      return {
+        ...scene,
+        type: 'kinetic_quote',
+        layoutMode: 'floating_hud',
+        props: {
+          quoteText: fallbackText,
+          highlightKeywords: fallbackText.split(/\s+/).slice(-1),
+        },
+      };
+    }
+  }
+
+  if (scene.type === 'stat_callout') {
+    if (!hasRealNumberInText(windowText)) {
+      const fallbackText = (scene.props?.statLabel || windowText).split(/\s+/).slice(0, 7).join(' ');
+      autoFixed.push(`Converted hallucinated stat_callout ${scene.id} to kinetic_quote (no numbers in speech)`);
+      return {
+        ...scene,
+        type: 'kinetic_quote',
+        layoutMode: 'floating_hud',
+        props: {
+          quoteText: fallbackText,
+          highlightKeywords: fallbackText.split(/\s+/).slice(-1),
+        },
+      };
+    }
+  }
+
+  if (scene.type === 'comparison_card') {
+    if (!hasComparisonCueInText(windowText)) {
+      const fallbackText = (scene.props?.afterValue || scene.props?.title || windowText).split(/\s+/).slice(0, 8).join(' ');
+      autoFixed.push(`Converted ungrounded comparison_card ${scene.id} to kinetic_quote (no contrast cue in speech)`);
+      return {
+        ...scene,
+        type: 'kinetic_quote',
+        layoutMode: 'floating_hud',
+        props: {
+          quoteText: fallbackText,
+          highlightKeywords: fallbackText.split(/\s+/).slice(-1),
+        },
+      };
+    }
+  }
+
+  return scene;
+}
+
 export function validateAndFixTimeline(
   timeline: ViraliTimeline,
   pacing?: Partial<PacingMetrics>,
-  options: { applyAnticipation?: boolean } = {}
+  options: { applyAnticipation?: boolean; enforceSemanticGating?: boolean } = {}
 ): ViraliTimeline {
   const issues: string[] = [];
   const autoFixed: string[] = [];
@@ -154,7 +233,9 @@ export function validateAndFixTimeline(
       continue;
     }
 
-    let scene = { ...rawScene };
+    let scene = options.enforceSemanticGating
+      ? applySemanticGate({ ...rawScene }, timeline, autoFixed)
+      : { ...rawScene };
     if (scene.type === 'custom_html' && scene.customHtmlBlock) {
       const check = sanitizeCustomHtmlBlock(scene.customHtmlBlock);
       if (!check.safe) {
@@ -211,55 +292,93 @@ export function validateAndFixTimeline(
   if (timeline.inputMode === 'talking_head') {
     let cursor = 0;
     const filledCuts = [...cameraTrack];
-    while (cursor < durationSec - 1.5) {
-      const covered = filledCuts.some(
-        (c) => cursor >= c.startSec - 0.3 && cursor < c.startSec + c.durationSec
+    const breatheInterval = Math.max(3.8, avgCutSec);
+    while (cursor < durationSec - 1.8) {
+      const segEnd = Math.min(durationSec, cursor + breatheInterval);
+      const overlapping = filledCuts.some(
+        (c) => c.startSec < segEnd - 0.15 && c.startSec + c.durationSec > cursor + 0.15
       );
-      if (!covered) {
-        const segDur = Math.min(avgCutSec, durationSec - cursor);
+      if (!overlapping) {
         filledCuts.push({
           id: `auto_cam_${Math.round(cursor * 10)}`,
           startSec: Number(cursor.toFixed(2)),
-          durationSec: Number(segDur.toFixed(2)),
+          durationSec: Number((segEnd - cursor).toFixed(2)),
           action: cursor === 0 ? 'punch_zoom' : 'micro_zoom',
-          targetScale: cursor === 0 ? 1.1 : 1.03,
+          targetScale: cursor === 0 ? 1.07 : 1.04,
         });
         autoFixed.push(`Added pacing camera motion at ${cursor.toFixed(1)}s`);
       }
-      cursor += avgCutSec;
+      cursor += breatheInterval;
     }
     filledCuts.sort((a, b) => a.startSec - b.startSec);
     cameraTrack.splice(0, cameraTrack.length, ...filledCuts);
   }
 
-  // 4. In faceless modes (user_voice / ai_voice), ensure no dead visual holes > 2s
+  // 4. In faceless modes (user_voice / ai_voice), ensure no dead visual holes > 2s (vary layout & card type!)
   if (timeline.inputMode !== 'talking_head') {
     let t = 0;
+    let gapIdx = 0;
+    const gapLayouts: Array<'floating_hud' | 'pip_side_card' | 'split_screen' | 'full_slide'> = [
+      'floating_hud',
+      'pip_side_card',
+      'split_screen',
+      'full_slide',
+    ];
     while (t < durationSec - 1.0) {
       const hasBRoll = validBRolls.some((b) => t >= b.startSec && t < b.endSec);
       const hasFullOverlay = validOverlays.some(
         (o) => t >= o.startSec && t < o.endSec && (o.layoutMode === 'full_slide' || o.layoutMode === 'floating_hud')
       );
       if (!hasBRoll && !hasFullOverlay) {
-        // Insert kinetic quote from nearest spoken words so screen is never empty
         const segEnd = Math.min(durationSec, t + Math.min(3.5, avgCutSec));
         const wordsInWindow = (timeline.words || [])
           .filter((w) => w.startSec >= t && w.startSec <= segEnd)
-          .slice(0, 5)
+          .slice(0, 6)
           .map((w) => w.word);
         if (wordsInWindow.length > 0) {
-          validOverlays.push({
-            id: `auto_gap_quote_${Math.round(t * 10)}`,
-            startSec: Number(t.toFixed(2)),
-            endSec: Number(segEnd.toFixed(2)),
-            type: 'kinetic_quote',
-            layoutMode: 'floating_hud',
-            visualSeed: Math.round(t * 13) % 100,
-            props: {
-              quoteText: wordsInWindow.join(' '),
-              highlightKeywords: [wordsInWindow[wordsInWindow.length - 1]],
-            },
-          });
+          const phrase = wordsInWindow.join(' ');
+          const numMatch = phrase.match(/(\+?\d[\d\s,.]*%?)/);
+          const layoutMode = gapLayouts[gapIdx % gapLayouts.length];
+          if (numMatch && gapIdx % 2 === 1) {
+            validOverlays.push({
+              id: `auto_gap_stat_${Math.round(t * 10)}`,
+              startSec: Number(t.toFixed(2)),
+              endSec: Number(segEnd.toFixed(2)),
+              type: 'stat_callout',
+              layoutMode,
+              visualSeed: (gapIdx * 37 + 19) % 100,
+              props: {
+                statValue: numMatch[1].trim(),
+                statLabel: phrase.slice(0, 48),
+              },
+            });
+          } else if (gapIdx % 3 === 2) {
+            validOverlays.push({
+              id: `auto_gap_badge_${Math.round(t * 10)}`,
+              startSec: Number(t.toFixed(2)),
+              endSec: Number(segEnd.toFixed(2)),
+              type: 'icon_badge',
+              layoutMode,
+              visualSeed: (gapIdx * 43 + 7) % 100,
+              props: {
+                title: phrase,
+              },
+            });
+          } else {
+            validOverlays.push({
+              id: `auto_gap_quote_${Math.round(t * 10)}`,
+              startSec: Number(t.toFixed(2)),
+              endSec: Number(segEnd.toFixed(2)),
+              type: 'kinetic_quote',
+              layoutMode,
+              visualSeed: (gapIdx * 29 + 13) % 100,
+              props: {
+                quoteText: phrase,
+                highlightKeywords: [wordsInWindow[wordsInWindow.length - 1]],
+              },
+            });
+          }
+          gapIdx++;
           autoFixed.push(`Filled faceless visual gap at ${t.toFixed(1)}s-${segEnd.toFixed(1)}s`);
         }
       }

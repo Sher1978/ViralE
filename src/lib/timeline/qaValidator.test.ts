@@ -64,4 +64,44 @@ describe('QA Validator & Security Sanitizer', () => {
     expect(s2.startSec).toBeGreaterThanOrEqual(s1.endSec);
     expect(validated.qaReport?.autoFixed.length).toBeGreaterThan(0);
   });
+
+  it('converts irrelevant charts and hallucinated stats when enforceSemanticGating is enabled', () => {
+    const preset = SYSTEM_SKILL_PRESETS[0];
+    const timeline: ViraliTimeline = {
+      version: '1.0',
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      durationSec: 12,
+      inputMode: 'talking_head',
+      watermark: false,
+      includeSubtitles: true,
+      designTokens: preset.design_tokens,
+      words: [
+        { word: 'Сегодня', startSec: 0.2, endSec: 0.6 },
+        { word: 'поговорим', startSec: 0.6, endSec: 1.2 },
+        { word: 'о', startSec: 1.2, endSec: 1.4 },
+        { word: 'том', startSec: 1.4, endSec: 1.7 },
+        { word: 'как', startSec: 1.7, endSec: 2.0 },
+        { word: 'удерживать', startSec: 2.0, endSec: 2.6 },
+        { word: 'внимание', startSec: 2.6, endSec: 3.3 },
+        { word: 'Выросли', startSec: 6.2, endSec: 6.7 },
+        { word: 'на', startSec: 6.7, endSec: 6.9 },
+        { word: '45%', startSec: 6.9, endSec: 7.4 },
+      ],
+      audio: { masterAudioUrl: 'https://pub-1.r2.dev/a.mp3', masterVideoUrl: 'https://pub-1.r2.dev/v.mp4', musicVolume: 0.2, duckingLevel: 0.3, sfxEvents: [] },
+      cameraTrack: [],
+      bRollTrack: [],
+      overlayScenes: [
+        { id: 'fake_chart', startSec: 0.5, endSec: 3.0, type: 'chart', layoutMode: 'split_screen', visualSeed: 1, props: { title: 'Рост внимания', values: [30, 80] } },
+        { id: 'fake_stat', startSec: 3.2, endSec: 5.0, type: 'stat_callout', layoutMode: 'floating_hud', visualSeed: 2, props: { statValue: '+300%', statLabel: 'Эффект' } },
+        { id: 'real_stat', startSec: 6.2, endSec: 8.5, type: 'stat_callout', layoutMode: 'floating_hud', visualSeed: 3, props: { statValue: '45%', statLabel: 'Рост' } },
+      ],
+    };
+
+    const validated = validateAndFixTimeline(timeline, preset.pacing_metrics, { enforceSemanticGating: true });
+    expect(validated.overlayScenes.find((s) => s.id === 'fake_chart')?.type).toBe('kinetic_quote');
+    expect(validated.overlayScenes.find((s) => s.id === 'fake_stat')?.type).toBe('kinetic_quote');
+    expect(validated.overlayScenes.find((s) => s.id === 'real_stat')?.type).toBe('stat_callout');
+  });
 });

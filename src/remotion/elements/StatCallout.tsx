@@ -18,8 +18,9 @@ export const StatCallout: React.FC<ElementProps> = ({ props, visualSeed = 42, gl
   const opacity = interpolate(spr, [0, 1], [0, 1]);
   const rotation = ((visualSeed % 7) - 3) * (1 + globalJitter);
 
-  const statValue = props.statValue || '+300%';
-  const statLabel = props.statLabel || props.title || 'Ключевой показатель';
+  const statValue = props.statValue?.trim();
+  if (!statValue) return null;
+  const statLabel = props.statLabel || props.title || '';
 
   return (
     <div

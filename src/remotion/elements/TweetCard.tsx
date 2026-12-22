@@ -22,9 +22,10 @@ export const TweetCard: React.FC<ElementProps> = ({ props, visualSeed, globalJit
   const translateY = interpolate(spr, [0, 1], [40, 0]);
   const opacity = interpolate(spr, [0, 1], [0, 1]);
 
-  const author = props.author || 'Alex Hormozi';
-  const handle = props.handle || '@alexhormozi';
-  const text = props.text || 'High retention editing is not about flashiness, it is about respecting the audience time and attention.';
+  const author = props.author || '';
+  const handle = props.handle || '';
+  const text = props.text || props.quoteText || '';
+  if (!text) return null;
 
   return (
     <div
@@ -35,6 +36,7 @@ export const TweetCard: React.FC<ElementProps> = ({ props, visualSeed, globalJit
         opacity
       }}
     >
+      {author && (
       <div className="flex items-center gap-3 mb-3">
         <div 
           className="w-11 h-11 rounded-full flex items-center justify-center font-bold text-lg text-white"
@@ -44,9 +46,10 @@ export const TweetCard: React.FC<ElementProps> = ({ props, visualSeed, globalJit
         </div>
         <div className="flex flex-col">
           <span className="font-bold text-base" style={{ color: themeStyles.textPrimary, fontFamily: themeStyles.fontFamily }}>{author}</span>
-          <span className="text-xs font-mono" style={{ color: themeStyles.accentPrimary }}>{handle}</span>
+          {handle && <span className="text-xs font-mono" style={{ color: themeStyles.accentPrimary }}>{handle}</span>}
         </div>
       </div>
+      )}
       <p className="text-sm font-medium leading-relaxed" style={{ color: themeStyles.textPrimary, fontFamily: themeStyles.fontFamily }}>
         "{text}"
       </p>

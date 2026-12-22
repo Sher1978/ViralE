@@ -26,13 +26,38 @@ export const storageService = {
    * falling back to Supabase storage if R2 is not configured.
    */
   async uploadFileDirect(file: File | Blob, path: string, bucket: string = 'media'): Promise<string | null> {
+    const result = await this.uploadFileWithDetails(file, path, bucket);
+    return result.url;
+  },
+
+  async uploadFileWithDetails(
+    file: File | Blob,
+    path: string,
+    bucket: string = 'media'
+  ): Promise<{ url: string | null; error?: string; provider?: 'r2' | 'supabase' }> {
+    const errors: string[] = [];
     try {
-      const fileName = `${Date.now()}_${path.replace(/[^a-zA-Z0-9_.-]/g, '_')}`;
+      const safePath = path.replace(/[^a-zA-Z0-9_.-]/g, '_');
+      const fileName = `${Date.now()}_${safePath}`;
       const r2 = getR2Client();
       const r2PublicDomain = process.env.R2_PUBLIC_DOMAIN || process.env.NEXT_PUBLIC_R2_PUBLIC_DOMAIN;
 
       const isServer = typeof window === 'undefined';
-      const contentType = file.type || 'application/octet-stream';
+      // Infer MIME type from file extension if browser left file.type empty
+      let contentType = file.type || '';
+      if (!contentType || contentType === 'application/octet-stream') {
+        const lower = path.toLowerCase();
+        if (lower.endsWith('.png')) contentType = 'image/png';
+        else if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) contentType = 'image/jpeg';
+        else if (lower.endsWith('.webp')) contentType = 'image/webp';
+        else if (lower.endsWith('.gif')) contentType = 'image/gif';
+        else if (lower.endsWith('.heic')) contentType = 'image/heic';
+        else if (lower.endsWith('.mp4')) contentType = 'video/mp4';
+        else if (lower.endsWith('.webm')) contentType = 'video/webm';
+        else if (lower.endsWith('.mp3')) contentType = 'audio/mpeg';
+        else if (lower.endsWith('.wav')) contentType = 'audio/wav';
+        else contentType = 'application/octet-stream';
+      }
       const buffer = isServer ? Buffer.from(await file.arrayBuffer()) : null;
 
       // 1. Try Cloudflare R2 Upload if configured
@@ -51,9 +76,11 @@ export const storageService = {
           const cleanDomain = r2PublicDomain.replace(/\/$/, '');
           const fileUrl = `${cleanDomain}/${fileName}`;
           console.log(`[Storage] Uploaded successfully to Cloudflare R2: ${fileUrl}`);
-          return fileUrl;
-        } catch (r2Err) {
-          console.warn('[Storage] Cloudflare R2 upload failed, falling back to Supabase Storage:', r2Err);
+          return { url: fileUrl, provider: 'r2' };
+        } catch (r2Err: any) {
+          const msg = r2Err?.message || String(r2Err);
+          console.warn('[Storage] Cloudflare R2 upload failed, falling back to Supabase Storage:', msg);
+          errors.push(`R2: ${msg}`);
         }
       }
 
@@ -73,17 +100,20 @@ export const storageService = {
           statusCode: (error as any).statusCode,
           error: (error as any).error
         });
-        return null;
+        errors.push(`Supabase(${bucket}): ${error.message}`);
+        return { url: null, error: errors.join(' | ') };
       }
 
       const { data: { publicUrl } } = client.storage
         .from(bucket)
         .getPublicUrl(data.path);
 
-      return publicUrl;
-    } catch (err) {
-      console.error('[Storage] Unexpected error during file upload:', err);
-      return null;
+      return { url: publicUrl, provider: 'supabase' };
+    } catch (err: any) {
+      const msg = err?.message || String(err);
+      console.error('[Storage] Unexpected error during file upload:', msg);
+      errors.push(msg);
+      return { url: null, error: errors.join(' | ') };
     }
   },
 

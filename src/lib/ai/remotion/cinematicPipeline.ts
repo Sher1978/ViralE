@@ -144,21 +144,25 @@ ${ragContext}
 ${remotionContext}
 
 ### ТВОИ ЗАДАЧИ
-1. Выдели ХУК (первые секунды) и ключевые смысловые зоны (Punch words, списки, графики).
-2. Расставь камеру (cameraCuts): "micro_zoom", "punch_zoom", "scale_to_circle". Используй время упреждения -150ms.
-3. Создай графику (bRollElements): "chart", "kinetic_quote", "list", "stat_callout". Назначай визуальные метафоры на скучные зоны.
+1. Выдели ХУК (первые секунды) и ключевые смысловые акценты.
+2. Расставь плавную камеру (cameraCuts): "micro_zoom" (1.03–1.05), "punch_zoom" (1.07–1.10). НЕ используй "scale_to_circle". Используй упреждение -150ms.
+3. Создай ТОЛЬКО релевантную графику (bRollElements):
+   - "kinetic_quote" — для главных мыслей и хуков (используй чаще всего!).
+   - "chart" и "stat_callout" — СТРОГО только если в речи реально названы числа/проценты! Никогда не выдумывай цифры.
+   - "list" — только если есть явное перечисление пунктов.
+   - "comparison_card" — только если есть явное сравнение "было/стало".
 4. Добавь звуки (soundCues): "whoosh", "pop", "click" на появления.
 
 Формат вывода STRICT JSON:
 {
   "cameraCuts": [
-    { "startTime": "00:00.00", "duration": 3.0, "action": "punch_zoom", "targetScale": 1.12 }
+    { "startTime": "00:00.00", "duration": 3.0, "action": "punch_zoom", "targetScale": 1.07 }
   ],
   "bRollElements": [
-    { "id": "elem_1", "type": "chart", "startTime": "00:02.80", "endTime": "00:07.50", "props": { "title": "График", "values": [40, 98] } }
+    { "id": "elem_1", "type": "kinetic_quote", "layoutMode": "floating_hud", "startTime": "00:02.00", "endTime": "00:05.50", "props": { "quoteText": "Короткая мысль из речи", "highlightKeywords": ["мысль"] } }
   ],
   "soundCues": [
-    { "timeSec": 2.8, "type": "whoosh" }
+    { "timeSec": 2.0, "type": "whoosh" }
   ]
 }
   `;
@@ -378,11 +382,12 @@ function processAndEnrichCutSheet(
     };
   });
 
-  // AUTO-COUPLING: Guarantee that when side-cards (chart/list) are active, the speaker video is shifted to the left circle!
+  // Only couple a clean split_screen transition when an element explicitly requests pip_side_card.
+  // Never force speaker into a distorted oval for charts or floating overlays.
   bRollElements.forEach((elem) => {
-    if (elem.layoutMode === 'pip_side_card' || elem.type === 'chart') {
+    if (elem.layoutMode === 'pip_side_card') {
       const hasTransformCut = cameraCuts.some(
-        (c) => (c.action === 'scale_to_circle' || c.action === 'move_left' || c.action === 'pip_right') &&
+        (c) => (c.action === 'split_screen' || c.action === 'move_left' || c.action === 'pip_right') &&
                c.startFrame <= elem.endFrame && (c.startFrame + c.durationFrames) >= elem.startFrame
       );
 
@@ -392,11 +397,10 @@ function processAndEnrichCutSheet(
           startFrame: elem.startFrame,
           duration: (elem.endFrame - elem.startFrame) / fps,
           durationFrames: elem.endFrame - elem.startFrame,
-          action: 'scale_to_circle',
-          targetScale: 0.45
+          action: 'split_screen',
+          targetScale: 0.96
         };
 
-        // Filter out conflicting non-transform cuts that start during this element
         for (let i = cameraCuts.length - 1; i >= 0; i--) {
           const c = cameraCuts[i];
           if (c.action === 'micro_zoom' || c.action === 'punch_zoom') {
@@ -440,54 +444,68 @@ function generateProceduralCinematicCutSheet(
 ): RemotionArchitectCutSheet {
   const fullText = transcript.map(t => t.text || t.scriptText || '').join(' ').trim();
 
-  // Dynamically extract real sentences and keywords from transcriptData
+  // Dynamically extract real sentences and keywords from transcriptData — never fabricate numbers
   const sentences = fullText.split(/[.!?]\s+/).filter(s => s.trim().length > 3);
-  const title1 = sentences[0] ? sentences[0].slice(0, 24) : 'Ключевые факты';
-  const item1 = sentences[1] ? sentences[1].slice(0, 32) : 'Главный тезис';
-  const item2 = sentences[2] ? sentences[2].slice(0, 32) : 'Практический вывод';
-  const item3 = sentences[3] ? sentences[3].slice(0, 32) : 'Целевой результат';
-
-  const numbersInText = fullText.match(/\d+%/g) || fullText.match(/\d+/g);
-  const statVal = numbersInText && numbersInText[0] 
-    ? (numbersInText[0].includes('%') ? numbersInText[0] : `+${numbersInText[0]}%`)
-    : '+100%';
+  const firstSentence = sentences[0] ? sentences[0].slice(0, 48).trim() : '';
+  const secondSentence = sentences[1] ? sentences[1].slice(0, 48).trim() : '';
+  const numbersInText = fullText.match(/\+?\d[\d.,]*%/g) || fullText.match(/\b\d+\b/g);
+  const hasRealStat = Boolean(numbersInText && numbersInText[0]);
 
   const sampleCameraCuts: CameraCut[] = [
-    { startTime: "00:00.00", startFrame: 0, duration: 3.5, durationFrames: Math.round(3.5 * fps), action: "punch_zoom", targetScale: 1.12 },
-    { startTime: "00:03.50", startFrame: Math.round(3.5 * fps), duration: 5.0, durationFrames: Math.round(5.0 * fps), action: "scale_to_circle", targetScale: 0.45 },
-    { startTime: "00:08.50", startFrame: Math.round(8.5 * fps), duration: 4.5, durationFrames: Math.round(4.5 * fps), action: "micro_zoom", targetScale: 1.03 }
+    { startTime: "00:00.00", startFrame: 0, duration: 3.5, durationFrames: Math.round(3.5 * fps), action: "punch_zoom", targetScale: 1.07 },
+    { startTime: "00:03.50", startFrame: Math.round(3.5 * fps), duration: 4.5, durationFrames: Math.round(4.5 * fps), action: "micro_zoom", targetScale: 1.04 },
+    { startTime: "00:08.00", startFrame: Math.round(8.0 * fps), duration: 4.5, durationFrames: Math.round(4.5 * fps), action: "micro_zoom", targetScale: 1.03 }
   ];
 
-  const sampleElements: BRollElement[] = [
-    {
+  const sampleElements: BRollElement[] = [];
+  if (firstSentence) {
+    sampleElements.push({
       id: "elem_proc_1",
-      type: "list",
+      type: "kinetic_quote",
       layoutMode: 'floating_hud',
-      startTime: "00:03.35",
-      endTime: "00:08.20",
-      startFrame: Math.round(3.35 * fps),
-      endFrame: Math.round(8.20 * fps),
+      startTime: "00:00.40",
+      endTime: "00:04.20",
+      startFrame: Math.round(0.40 * fps),
+      endFrame: Math.round(4.20 * fps),
       visualSeed: Math.floor(Math.random() * 100),
       props: {
-        title: title1,
-        items: [item1, item2, item3]
+        quoteText: firstSentence,
+        highlightKeywords: firstSentence.split(/\s+/).slice(-1)
       }
-    },
-    {
+    });
+  }
+
+  if (hasRealStat && numbersInText) {
+    sampleElements.push({
       id: "elem_proc_2",
       type: "stat_callout",
-      layoutMode: 'split_screen',
-      startTime: "00:08.35",
-      endTime: "00:13.00",
-      startFrame: Math.round(8.35 * fps),
-      endFrame: Math.round(13.00 * fps),
+      layoutMode: 'floating_hud',
+      startTime: "00:06.50",
+      endTime: "00:10.50",
+      startFrame: Math.round(6.50 * fps),
+      endFrame: Math.round(10.50 * fps),
       visualSeed: Math.floor(Math.random() * 100),
       props: {
-        statValue: statVal,
-        statLabel: item1 || 'Ключевой показатель'
+        statValue: numbersInText[0],
+        statLabel: secondSentence || firstSentence
       }
-    }
-  ];
+    });
+  } else if (secondSentence) {
+    sampleElements.push({
+      id: "elem_proc_2",
+      type: "kinetic_quote",
+      layoutMode: 'floating_hud',
+      startTime: "00:06.50",
+      endTime: "00:10.50",
+      startFrame: Math.round(6.50 * fps),
+      endFrame: Math.round(10.50 * fps),
+      visualSeed: Math.floor(Math.random() * 100),
+      props: {
+        quoteText: secondSentence,
+        highlightKeywords: secondSentence.split(/\s+/).slice(0, 1)
+      }
+    });
+  }
 
   const sampleSoundCues: SoundCue[] = [
     { timeSec: 0.0, frame: 0, type: 'whoosh' },

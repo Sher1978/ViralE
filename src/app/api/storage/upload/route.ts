@@ -14,13 +14,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
     }
 
-    const publicUrl = await storageService.uploadFileDirect(file, path, bucket);
+    const result = await storageService.uploadFileWithDetails(file, path, bucket);
 
-    if (!publicUrl) {
-      return NextResponse.json({ error: 'Failed to upload file to storage' }, { status: 500 });
+    if (!result.url) {
+      return NextResponse.json(
+        { error: result.error || 'Failed to upload file to storage' },
+        { status: 500 }
+      );
     }
 
-    return NextResponse.json({ success: true, url: publicUrl });
+    return NextResponse.json({ success: true, url: result.url, provider: result.provider });
   } catch (error: any) {
     console.error('[API /api/storage/upload] Error:', error);
     return NextResponse.json({ error: error?.message || 'Internal upload error' }, { status: 500 });

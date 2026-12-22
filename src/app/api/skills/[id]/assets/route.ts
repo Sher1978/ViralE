@@ -8,9 +8,19 @@ async function describeImageAsset(imageUrl: string): Promise<{ description: stri
   if (!apiKey) return { description: 'Брендовый визуальный материал', tags: ['brand'] };
 
   try {
-    const res = await fetch(imageUrl);
+    const { storageService } = await import('@/lib/services/storageService');
+    const readableUrl = await storageService.getSignedUrlIfNeeded(imageUrl);
+    const res = await fetch(readableUrl);
     if (!res.ok) return { description: 'Брендовый визуальный материал', tags: ['brand'] };
-    const mimeType = res.headers.get('content-type') || 'image/png';
+    let mimeType = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (!mimeType || mimeType === 'application/octet-stream' || mimeType === 'binary/octet-stream') {
+      const lower = imageUrl.toLowerCase();
+      mimeType = lower.includes('.jpg') || lower.includes('.jpeg')
+        ? 'image/jpeg'
+        : lower.includes('.webp')
+          ? 'image/webp'
+          : 'image/png';
+    }
     const base64 = Buffer.from(await res.arrayBuffer()).toString('base64');
 
     const ai = new GoogleGenAI({ apiKey });

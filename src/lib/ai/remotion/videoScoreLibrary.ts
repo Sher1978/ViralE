@@ -22,93 +22,91 @@ export const FEW_SHOT_VIDEO_SCORES: VideoScorePattern[] = [
   {
     id: 'score_growth_1',
     intentCategory: 'growth_metric',
-    keywords: ['выросли', 'рост', 'увеличили', 'конверсия', 'доход', 'продажи', 'процентов', '%', 'в 3 раза', 'выросла'],
+    keywords: ['выросли', 'рост на', 'увеличили на', 'конверсия', 'процентов', '%', 'в 3 раза', 'выросла на'],
     suggestedElementType: 'chart',
-    suggestedCameraCut: 'scale_to_circle',
+    suggestedCameraCut: 'micro_zoom',
     soundEffect: 'whoosh',
     fewShotExample: {
-      phrasePattern: 'Мы выросли в 3 раза за прошлый месяц',
+      phrasePattern: 'Используй chart ТОЛЬКО если спикер назвал минимум 2 реальных числа/процента',
       propsTemplate: {
         title: 'Динамика роста',
-        subtitle: 'Показатели удержания и продаж',
-        values: [35, 60, 85, 98]
+        values: [35, 85]
       }
     }
   },
   {
     id: 'score_stat_1',
     intentCategory: 'statistic_callout',
-    keywords: ['статистика', 'исследования', 'ученые доказали', 'цифра', '+300%', '+500%', '80%', '90%', 'данные'],
+    keywords: ['статистика', 'исследования', '%', 'x', 'миллион', 'тысяч'],
     suggestedElementType: 'stat_callout',
-    suggestedCameraCut: 'scale_to_circle',
+    suggestedCameraCut: 'punch_zoom',
     soundEffect: 'pop',
     fewShotExample: {
-      phrasePattern: '80% предпринимателей совершают эту ошибку',
+      phrasePattern: 'Используй stat_callout ТОЛЬКО для реального числа из речи спикера',
       propsTemplate: {
-        statValue: '+350%',
-        statLabel: 'Рост конверсии бизнеса'
+        statValue: 'ТОЧНОЕ ЧИСЛО ИЗ РЕЧИ',
+        statLabel: 'Контекст из фразы'
       }
     }
   },
   {
     id: 'score_contrarian_1',
     intentCategory: 'contrarian_myth',
-    keywords: ['миф', 'главная ошибка', 'правда в том', 'на самом деле', 'ложь', 'не делайте это', 'секрет', 'фишка'],
+    keywords: ['миф', 'главная ошибка', 'правда в том', 'на самом деле', 'ложь', 'не делайте', 'секрет', 'фишка'],
     suggestedElementType: 'kinetic_quote',
     suggestedCameraCut: 'punch_zoom',
     soundEffect: 'whoosh',
     fewShotExample: {
       phrasePattern: 'Первая главная ошибка большинства предпринимателей',
       propsTemplate: {
-        quote: 'Главная ошибка — отсутствие системного маркетинга',
-        author: 'Экспертное расследование'
+        quoteText: 'Главная ошибка — отсутствие системы',
+        highlightKeywords: ['ошибка']
       }
     }
   },
   {
     id: 'score_list_1',
     intentCategory: 'list_step',
-    keywords: ['факторы', 'способ', 'шага', 'ошибки', 'причины', 'правила', 'список', 'во-первых', 'во-вторых', 'в-третьих'],
+    keywords: ['шага', 'шагов', 'ошибки', 'причины', 'правила', 'во-первых', 'во-вторых', 'в-третьих'],
     suggestedElementType: 'list',
-    suggestedCameraCut: 'move_left',
+    suggestedCameraCut: 'micro_zoom',
     soundEffect: 'click',
     fewShotExample: {
       phrasePattern: 'Вот 3 главных фактора удержания клиентов',
       propsTemplate: {
-        title: 'Факторы успеха',
-        items: ['Автоворонка продаж', 'ИИ-дикторы', 'Аналитика retention']
+        title: 'Главные шаги',
+        items: ['Пункт из речи 1', 'Пункт из речи 2', 'Пункт из речи 3']
       }
     }
   },
   {
     id: 'score_hook_1',
     intentCategory: 'high_impact_hook',
-    keywords: ['привет', 'смотрите', 'как сделать', 'почему ваш', 'хотите', 'стоп', 'внимание', 'разбор'],
-    suggestedElementType: '3d_icon',
+    keywords: ['как сделать', 'почему ваш', 'стоп', 'внимание', 'разбор'],
+    suggestedElementType: 'kinetic_quote',
     suggestedCameraCut: 'punch_zoom',
     soundEffect: 'whoosh',
     fewShotExample: {
-      phrasePattern: 'Как увеличить удержание вашего видео в 3 раза',
+      phrasePattern: 'Короткий ударный хук из первых слов спикера',
       propsTemplate: {
-        iconName: 'growth',
-        title: 'Виральный форсинг'
+        quoteText: 'Ударная фраза-хук',
+        highlightKeywords: ['ключевое']
       }
     }
   }
 ];
 
 /**
- * RAG Semantic Matcher: Finds relevant Few-Shot Video Scores for a transcript segment
+ * RAG Semantic Matcher: Finds relevant Few-Shot Video Scores for a transcript segment.
+ * Returns empty array when no keywords match (never forces irrelevant growth charts).
  */
 export function findMatchingVideoScores(text: string): VideoScorePattern[] {
   if (!text) return [];
 
   const lower = text.toLowerCase();
-  const matchedScores = FEW_SHOT_VIDEO_SCORES.filter(score => {
+  return FEW_SHOT_VIDEO_SCORES.filter(score => {
     return score.keywords.some(kw => lower.includes(kw.toLowerCase()));
   });
-
-  return matchedScores.length > 0 ? matchedScores : [FEW_SHOT_VIDEO_SCORES[0]];
 }
 
 /**

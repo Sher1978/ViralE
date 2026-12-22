@@ -48,16 +48,27 @@ function groupWordsIntoCaptionChunks(words: WordTiming[], maxWordsPerChunk = 3):
   return chunks;
 }
 
-function buildBackgroundPatternCss(pattern: string, accent: string, secondary: string): string {
+function buildBackgroundPatternCss(pattern: string, accent: string, secondary: string, isLight = false): string {
+  const lineAlpha = isLight ? '16' : '14';
   switch (pattern) {
     case 'tech_grid':
-      return `background-image: linear-gradient(${accent}14 1px, transparent 1px), linear-gradient(90deg, ${accent}14 1px, transparent 1px); background-size: 64px 64px;`;
+      return `background-image: linear-gradient(${accent}${lineAlpha} 1px, transparent 1px), linear-gradient(90deg, ${accent}${lineAlpha} 1px, transparent 1px); background-size: 64px 64px;`;
     case 'minimal_dots':
-      return `background-image: radial-gradient(${accent}28 2px, transparent 2px); background-size: 40px 40px;`;
+      return `background-image: radial-gradient(${accent}${isLight ? '33' : '28'} 2px, transparent 2px); background-size: 40px 40px;`;
     case 'diagonal_mesh':
-      return `background-image: repeating-linear-gradient(45deg, ${accent}0d 0, ${accent}0d 2px, transparent 2px, transparent 36px);`;
+      return `background-image: repeating-linear-gradient(45deg, ${accent}10 0, ${accent}10 2px, transparent 2px, transparent 36px);`;
     case 'aurora_ring':
-      return `background: radial-gradient(circle at 50% 30%, ${accent}24 0%, transparent 52%), radial-gradient(circle at 80% 80%, ${secondary}1e 0%, transparent 45%);`;
+      return `background: radial-gradient(circle at 50% 30%, ${accent}${isLight ? '26' : '28'} 0%, transparent 52%), radial-gradient(circle at 80% 80%, ${secondary}${isLight ? '22' : '20'} 0%, transparent 45%);`;
+    case 'mesh_gradient':
+      return `background: radial-gradient(at 18% 18%, ${accent}${isLight ? '38' : '30'} 0%, transparent 52%), radial-gradient(at 84% 26%, ${secondary}${isLight ? '34' : '28'} 0%, transparent 50%), radial-gradient(at 52% 84%, ${accent}${isLight ? '26' : '22'} 0%, transparent 55%);`;
+    case 'film_grain':
+      return `background-image: radial-gradient(${isLight ? 'rgba(15,23,42,0.04)' : 'rgba(255,255,255,0.045)'} 1px, transparent 0); background-size: 3px 3px; opacity: 0.9;`;
+    case 'paper_texture':
+      return `background: radial-gradient(circle at 25% 20%, ${accent}14 0%, transparent 48%), repeating-linear-gradient(0deg, ${isLight ? 'rgba(120,90,60,0.035)' : 'rgba(255,255,255,0.025)'} 0px, transparent 1px, transparent 4px);`;
+    case 'concentric_waves':
+      return `background: repeating-radial-gradient(circle at 50% 42%, transparent 0, transparent 78px, ${accent}${isLight ? '18' : '15'} 80px, transparent 82px);`;
+    case 'spotlight_studio':
+      return `background: conic-gradient(from 180deg at 50% -10%, transparent 140deg, ${accent}${isLight ? '22' : '20'} 180deg, transparent 220deg), radial-gradient(circle at 50% 0%, ${accent}${isLight ? '28' : '24'} 0%, transparent 58%);`;
     case 'clean_gradient':
     default:
       return '';
@@ -80,10 +91,12 @@ export function compileTimelineToHyperframesHtml(
           .join('&')}&display=swap`
       : '';
 
+  const isLightTheme = tokens.themeMode === 'light';
   const patternCss = buildBackgroundPatternCss(
     tokens.backgroundPattern,
     tokens.palette.accentPrimary,
-    tokens.palette.accentSecondary
+    tokens.palette.accentSecondary,
+    isLightTheme
   );
 
   // Layer 0: B-Roll HTML
@@ -120,9 +133,9 @@ export function compileTimelineToHyperframesHtml(
     })
     .join('\n');
 
-  // Layer 1: Overlays HTML
+  // Layer 1: Overlays HTML (pass sceneIndex so every scene gets a unique slot, style & entrance)
   const overlaysHtml = (timeline.overlayScenes || [])
-    .map((scene) => renderOverlaySceneHtml(scene, tokens))
+    .map((scene, idx) => renderOverlaySceneHtml(scene, tokens, idx))
     .join('\n');
 
   // Layer 2: Word-level Captions HTML
@@ -149,11 +162,13 @@ export function compileTimelineToHyperframesHtml(
           data-duration="${dur}"
           style="position:absolute;left:54px;right:54px;top:${capStyle.positionY}%;transform:translateY(-50%);display:flex;justify-content:center;opacity:0;pointer-events:none;z-index:40;"
         >
-          <div style="background:${escapeHtml(capStyle.boxBg)};padding:18px 34px;border-radius:24px;border:2px solid ${escapeHtml(
+          <div style="background:${escapeHtml(capStyle.boxBg)};padding:16px 32px;border-radius:22px;border:${isLightTheme ? '1.5px' : '2px'} solid ${escapeHtml(
         tokens.palette.cardBorder
-      )};backdrop-filter:blur(12px);font-family:'${escapeHtml(
+      )};backdrop-filter:blur(14px);font-family:'${escapeHtml(
         tokens.googleFonts.captions
-      )}',sans-serif;font-size:${capStyle.fontSize}px;font-weight:900;line-height:1.22;text-align:center;box-shadow:0 18px 45px rgba(0,0,0,0.65);text-shadow:0 3px 10px rgba(0,0,0,0.75);">
+      )}',sans-serif;font-size:${capStyle.fontSize}px;font-weight:900;line-height:1.22;text-align:center;box-shadow:${
+        isLightTheme ? '0 14px 36px rgba(15,23,42,0.12)' : '0 18px 45px rgba(0,0,0,0.58)'
+      };text-shadow:${isLightTheme ? 'none' : '0 3px 10px rgba(0,0,0,0.72)'};">
             ${wordsHtml}
           </div>
         </div>
@@ -199,7 +214,7 @@ export function compileTimelineToHyperframesHtml(
     timeline.inputMode === 'talking_head' && timeline.audio?.masterVideoUrl
       ? `<video id="master-video" src="${escapeHtml(timeline.audio.masterVideoUrl)}" ${
           mode === 'render' ? 'muted' : ''
-        } playsinline preload="auto" crossorigin="anonymous" style="width:100%;height:100%;object-fit:cover;transform-origin:center center;"></video>`
+        } playsinline preload="auto" crossorigin="anonymous" style="width:100%;height:100%;object-fit:cover;object-position:center 20%;transform-origin:center 28%;"></video>`
       : '';
 
   const masterAudioTag =
@@ -225,7 +240,7 @@ export function compileTimelineToHyperframesHtml(
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #020408;
+      background: ${escapeHtml(isLightTheme ? tokens.palette.backgroundPrimary : '#020408')};
       display: flex;
       align-items: center;
       justify-content: center;
@@ -256,13 +271,19 @@ export function compileTimelineToHyperframesHtml(
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      transform-origin: center center;
+      transform-origin: center 28%;
+      will-change: transform, clip-path;
+      clip-path: inset(0% 0% 0% 0% round 0px);
     }
   </style>
 </head>
 <body data-mode="${mode}" data-duration="${timeline.durationSec.toFixed(3)}" data-fps="${timeline.fps}">
-  <div id="stage-root" data-composition-id="root" data-width="1080" data-height="1920" data-fps="${timeline.fps}" data-duration="${timeline.durationSec.toFixed(3)}">
+  <div id="stage-root" data-composition-id="root" data-theme-mode="${escapeHtml(tokens.themeMode)}" data-width="1080" data-height="1920" data-fps="${timeline.fps}" data-duration="${timeline.durationSec.toFixed(3)}">
     <div id="bg-pattern"></div>
+    <div id="ambient-orb-1" style="position:absolute;top:140px;left:-140px;width:540px;height:540px;border-radius:999px;background:${escapeHtml(tokens.palette.accentPrimary)};opacity:${isLightTheme ? '0.16' : '0.2'};filter:blur(130px);pointer-events:none;z-index:2;"></div>
+    <div id="ambient-orb-2" style="position:absolute;bottom:220px;right:-160px;width:580px;height:580px;border-radius:999px;background:${escapeHtml(tokens.palette.accentSecondary)};opacity:${isLightTheme ? '0.14' : '0.17'};filter:blur(140px);pointer-events:none;z-index:2;"></div>
+    <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 45%, transparent 50%, ${isLightTheme ? 'rgba(15,23,42,0.06)' : 'rgba(0,0,0,0.42)'} 100%);pointer-events:none;z-index:3;"></div>
+    <div id="reel-progress-bar" style="position:absolute;top:0;left:0;height:8px;width:100%;transform-origin:left center;transform:scaleX(0);background:linear-gradient(90deg, ${escapeHtml(tokens.palette.accentPrimary)}, ${escapeHtml(tokens.palette.accentSecondary)});z-index:55;pointer-events:none;"></div>
     <div id="speaker-layer">
       ${masterVideoTag}
     </div>
@@ -316,45 +337,88 @@ export function compileTimelineToHyperframesHtml(
       window.__timelines["root"] = masterTl;
       const easeName = cfg.gsapEase || 'back.out(1.7)';
 
-      // 1. Camera cuts on speaker layer
-      (cfg.cameraTrack || []).forEach((cut) => {
-        const dur = Math.max(0.25, cut.durationSec || 2.5);
+      // 0. Living ambient background + full-reel progress bar
+      const totalDur = Math.max(1, cfg.durationSec || 15);
+      const orb1 = document.getElementById('ambient-orb-1');
+      const orb2 = document.getElementById('ambient-orb-2');
+      const progressBar = document.getElementById('reel-progress-bar');
+      if (orb1) {
+        masterTl.fromTo(orb1, { x: 0, y: 0, scale: 1 }, { x: 180, y: 260, scale: 1.25, duration: totalDur, ease: 'sine.inOut' }, 0);
+      }
+      if (orb2) {
+        masterTl.fromTo(orb2, { x: 0, y: 0, scale: 1.1 }, { x: -200, y: -240, scale: 0.9, duration: totalDur, ease: 'sine.inOut' }, 0);
+      }
+      if (progressBar) {
+        masterTl.fromTo(progressBar, { scaleX: 0 }, { scaleX: 1, duration: totalDur, ease: 'none' }, 0);
+      }
+
+      // 1. Smooth continuous camera cuts on speaker layer (no oval distortion, no snap-to-1.0 jitter)
+      const sortedCuts = (cfg.cameraTrack || []).slice().sort((a, b) => a.startSec - b.startSec);
+      let camScale = 1;
+      sortedCuts.forEach((cut) => {
+        const dur = Math.max(0.35, cut.durationSec || 2.5);
+        const st = Math.max(0, cut.startSec || 0);
         if (cut.action === 'micro_zoom') {
-          masterTl.fromTo(
+          const targetS = Math.min(1.07, Math.max(1.01, cut.targetScale || 1.04));
+          masterTl.to(
             speakerLayer,
-            { scale: 1, xPercent: 0, borderRadius: '0px' },
-            { scale: cut.targetScale || 1.03, xPercent: 0, borderRadius: '0px', duration: dur, ease: 'none' },
-            cut.startSec
+            { scale: targetS, xPercent: 0, yPercent: 0, clipPath: 'inset(0% 0% 0% 0% round 0px)', duration: dur, ease: 'sine.inOut', force3D: true },
+            st
           );
+          camScale = targetS;
         } else if (cut.action === 'punch_zoom') {
-          masterTl.fromTo(
+          const targetS = Math.min(1.12, Math.max(1.04, cut.targetScale || 1.09));
+          masterTl.to(
             speakerLayer,
-            { scale: 1, xPercent: 0, borderRadius: '0px' },
-            { scale: cut.targetScale || 1.12, xPercent: 0, borderRadius: '0px', duration: Math.min(0.45, dur), ease: easeName },
-            cut.startSec
+            { scale: targetS, xPercent: 0, yPercent: 0, clipPath: 'inset(0% 0% 0% 0% round 0px)', duration: Math.min(0.48, dur * 0.45), ease: 'power2.out', force3D: true },
+            st
           );
+          camScale = targetS;
         } else if (cut.action === 'scale_to_circle') {
+          // Crisp rounded frame via clipPath — never distorts 9:16 video into an oval
           masterTl.to(
             speakerLayer,
-            { scale: 0.44, xPercent: -24, borderRadius: '50%', duration: 0.45, ease: easeName },
-            cut.startSec
+            { scale: 0.92, xPercent: 0, yPercent: 26, clipPath: 'inset(24% 12% 36% 12% round 44px)', duration: 0.48, ease: 'power3.out', force3D: true },
+            st
           );
           masterTl.to(
             speakerLayer,
-            { scale: 1, xPercent: 0, borderRadius: '0px', duration: 0.35, ease: 'power2.out' },
-            cut.startSec + Math.max(0.5, dur - 0.35)
+            { scale: 1, xPercent: 0, yPercent: 0, clipPath: 'inset(0% 0% 0% 0% round 0px)', duration: 0.42, ease: 'power2.inOut', force3D: true },
+            st + Math.max(0.55, dur - 0.42)
           );
+          camScale = 1;
         } else if (cut.action === 'split_top_bottom') {
           masterTl.to(
             speakerLayer,
-            { yPercent: 24, scale: 0.92, borderRadius: '28px', duration: 0.4, ease: easeName },
-            cut.startSec
+            { yPercent: 22, scale: 0.96, clipPath: 'inset(0% 2% 48% 2% round 28px)', duration: 0.45, ease: 'power3.out', force3D: true },
+            st
           );
           masterTl.to(
             speakerLayer,
-            { yPercent: 0, scale: 1, borderRadius: '0px', duration: 0.35, ease: 'power2.out' },
-            cut.startSec + Math.max(0.5, dur - 0.35)
+            { yPercent: 0, scale: 1, clipPath: 'inset(0% 0% 0% 0% round 0px)', duration: 0.4, ease: 'power2.inOut', force3D: true },
+            st + Math.max(0.55, dur - 0.4)
           );
+          camScale = 1;
+        } else if (cut.action === 'move_left' || cut.action === 'pip_right') {
+          const xOff = cut.action === 'move_left' ? -10 : 10;
+          masterTl.to(
+            speakerLayer,
+            { scale: 0.92, xPercent: xOff, yPercent: 24, clipPath: 'inset(20% 10% 36% 10% round 38px)', duration: 0.45, ease: 'power3.out', force3D: true },
+            st
+          );
+          masterTl.to(
+            speakerLayer,
+            { scale: 1, xPercent: 0, yPercent: 0, clipPath: 'inset(0% 0% 0% 0% round 0px)', duration: 0.4, ease: 'power2.inOut', force3D: true },
+            st + Math.max(0.55, dur - 0.4)
+          );
+          camScale = 1;
+        } else if (cut.action === 'full_screen' && camScale !== 1) {
+          masterTl.to(
+            speakerLayer,
+            { scale: 1, xPercent: 0, yPercent: 0, clipPath: 'inset(0% 0% 0% 0% round 0px)', duration: 0.4, ease: 'power2.out', force3D: true },
+            st
+          );
+          camScale = 1;
         }
       });
 
@@ -382,32 +446,47 @@ export function compileTimelineToHyperframesHtml(
         }
       });
 
-      // 3. Overlay scenes entrance/exit
+      // 3. Varied Overlay scenes entrance/exit + subtle idle float
       document.querySelectorAll('.overlay-scene').forEach((el) => {
         const start = parseFloat(el.dataset.start || '0');
         const dur = parseFloat(el.dataset.duration || '3');
         const sceneId = el.dataset.sceneId;
+        const entrance = el.dataset.entrance || 'rise_bottom';
 
-        masterTl.fromTo(
-          el,
-          { opacity: 0, y: 42, scale: 0.92 },
-          { opacity: 1, y: 0, scale: 1, duration: 0.38, ease: easeName },
-          start
-        );
-        masterTl.to(
-          el,
-          { opacity: 0, y: -24, scale: 0.96, duration: 0.25, ease: 'power2.in' },
-          Math.max(start + 0.4, start + dur - 0.25)
-        );
+        if (entrance === 'slide_left') {
+          masterTl.fromTo(el, { opacity: 0, x: -120, rotate: -2, scale: 0.96 }, { opacity: 1, x: 0, rotate: 0, scale: 1, duration: 0.42, ease: easeName }, start);
+          masterTl.to(el, { opacity: 0, x: 80, duration: 0.25, ease: 'power2.in' }, Math.max(start + 0.45, start + dur - 0.25));
+        } else if (entrance === 'slide_right') {
+          masterTl.fromTo(el, { opacity: 0, x: 120, rotate: 2, scale: 0.96 }, { opacity: 1, x: 0, rotate: 0, scale: 1, duration: 0.42, ease: easeName }, start);
+          masterTl.to(el, { opacity: 0, x: -80, duration: 0.25, ease: 'power2.in' }, Math.max(start + 0.45, start + dur - 0.25));
+        } else if (entrance === 'drop_top') {
+          masterTl.fromTo(el, { opacity: 0, y: -90, scale: 0.92 }, { opacity: 1, y: 0, scale: 1, duration: 0.42, ease: easeName }, start);
+          masterTl.to(el, { opacity: 0, y: -40, duration: 0.25, ease: 'power2.in' }, Math.max(start + 0.45, start + dur - 0.25));
+        } else if (entrance === 'pop_scale') {
+          masterTl.fromTo(el, { opacity: 0, scale: 0.72 }, { opacity: 1, scale: 1, duration: 0.4, ease: easeName }, start);
+          masterTl.to(el, { opacity: 0, scale: 1.08, duration: 0.24, ease: 'power2.in' }, Math.max(start + 0.45, start + dur - 0.24));
+        } else if (entrance === 'clip_reveal') {
+          masterTl.fromTo(el, { opacity: 1, clipPath: 'inset(0% 100% 0% 0%)' }, { opacity: 1, clipPath: 'inset(0% 0% 0% 0%)', duration: 0.48, ease: 'power3.out' }, start);
+          masterTl.to(el, { opacity: 0, y: -20, duration: 0.25, ease: 'power2.in' }, Math.max(start + 0.5, start + dur - 0.25));
+        } else {
+          masterTl.fromTo(el, { opacity: 0, y: 80, scale: 0.93 }, { opacity: 1, y: 0, scale: 1, duration: 0.4, ease: easeName }, start);
+          masterTl.to(el, { opacity: 0, y: -32, scale: 0.96, duration: 0.25, ease: 'power2.in' }, Math.max(start + 0.45, start + dur - 0.25));
+        }
+
+        // Gentle breathing drift while card sits on screen
+        const cardInner = el.querySelector('.ov-card');
+        if (cardInner && dur > 1.2) {
+          masterTl.to(cardInner, { y: -10, duration: Math.max(0.8, dur - 0.6), ease: 'sine.inOut' }, start + 0.35);
+        }
 
         // Stagger list rows or chart bars if present
         const rows = el.querySelectorAll('.list-row');
         if (rows.length > 0) {
           masterTl.fromTo(
             rows,
-            { opacity: 0, x: -30 },
-            { opacity: 1, x: 0, duration: 0.3, stagger: 0.12, ease: easeName },
-            start + 0.1
+            { opacity: 0, x: -36 },
+            { opacity: 1, x: 0, duration: 0.32, stagger: 0.12, ease: easeName },
+            start + 0.12
           );
         }
 
@@ -416,9 +495,29 @@ export function compileTimelineToHyperframesHtml(
           masterTl.fromTo(
             barsV,
             { scaleY: 0, transformOrigin: 'bottom center' },
-            { scaleY: 1, duration: 0.45, stagger: 0.08, ease: easeName },
-            start + 0.1
+            { scaleY: 1, duration: 0.48, stagger: 0.09, ease: easeName },
+            start + 0.12
           );
+        }
+
+        const barsH = el.querySelectorAll('.chart-bar-h');
+        if (barsH.length > 0) {
+          barsH.forEach((b, bIdx) => {
+            const target = b.dataset.target || '80%';
+            masterTl.fromTo(b, { width: '0%' }, { width: target, duration: 0.55, ease: 'power3.out' }, start + 0.14 + bIdx * 0.1);
+          });
+        }
+
+        const gaugeArc = el.querySelector('.radial-gauge-arc');
+        if (gaugeArc) {
+          const circ = parseFloat(gaugeArc.dataset.circ || '704');
+          const offset = parseFloat(gaugeArc.dataset.targetOffset || '120');
+          masterTl.fromTo(gaugeArc, { strokeDashoffset: circ }, { strokeDashoffset: offset, duration: 0.75, ease: 'power3.out' }, start + 0.12);
+        }
+
+        const underlinePath = el.querySelector('.editorial-underline-path');
+        if (underlinePath) {
+          masterTl.fromTo(underlinePath, { strokeDashoffset: 400 }, { strokeDashoffset: 0, duration: 0.6, ease: 'power2.out' }, start + 0.18);
         }
 
         // Custom HTML L2 GSAP script

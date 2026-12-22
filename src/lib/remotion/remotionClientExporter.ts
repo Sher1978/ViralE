@@ -36,6 +36,8 @@ export async function renderRemotionInDevice({
     secondary: dynamicTheme?.palette?.accentSecondary || activeStyle.colors.secondary || '#818CF8',
     surface: dynamicTheme?.palette?.cardSurface || 'rgba(15, 23, 42, 0.94)',
     background: dynamicTheme?.palette?.backgroundPrimary || activeStyle.colors.background || '#070A12',
+    backgroundSecondary: dynamicTheme?.palette?.backgroundSecondary || '#0F172A',
+    isLight: dynamicTheme?.themeMode === 'light',
     text: dynamicTheme?.palette?.textPrimary || activeStyle.colors.text || '#FFFFFF',
     mutedText: dynamicTheme?.palette?.textMuted || '#94A3B8',
   };
@@ -94,6 +96,30 @@ export async function renderRemotionInDevice({
       ctx.arcTo(x, y, x + w, y, r);
       ctx.closePath();
     }
+  };
+
+  // Aspect-ratio-preserving cover draw (never stretches or squishes speaker face)
+  const drawVideoCover = (dx: number, dy: number, dw: number, dh: number, scale = 1.0, alignY = 0.2) => {
+    const vw = videoEl.videoWidth || 1080;
+    const vh = videoEl.videoHeight || 1920;
+    const videoRatio = vw / vh;
+    const targetRatio = dw / dh;
+    let sw = vw;
+    let sh = vh;
+    let sx = 0;
+    let sy = 0;
+    if (videoRatio > targetRatio) {
+      sw = vh * targetRatio;
+      sx = (vw - sw) / 2;
+    } else {
+      sh = vw / targetRatio;
+      sy = (vh - sh) * alignY;
+    }
+    const scaledW = dw * scale;
+    const scaledH = dh * scale;
+    const offsetX = dx - (scaledW - dw) / 2;
+    const offsetY = dy - (scaledH - dh) * alignY;
+    ctx.drawImage(videoEl, sx, sy, sw, sh, offsetX, offsetY, scaledW, scaledH);
   };
 
   // Video element in manual frame-stepping mode
@@ -157,10 +183,10 @@ export async function renderRemotionInDevice({
       }
     });
 
-    // 1. Fill background with active theme gradient
+    // 1. Fill background with active theme gradient (supports both dark and light themes)
     const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
     bgGrad.addColorStop(0, themeColors.background);
-    bgGrad.addColorStop(1, '#030712');
+    bgGrad.addColorStop(1, themeColors.backgroundSecondary);
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -178,68 +204,69 @@ export async function renderRemotionInDevice({
     const hasActiveBRollSlide = activeElements.length > 0;
     const currentLayoutMode = activeElements[0]?.layoutMode || 'full_slide';
 
-    // 3. Dynamic Z-Axis Live Camera Motion for Speaker Video
-    const activeCut = cameraCuts.find(
-      (c) => currentFrame >= c.startFrame && currentFrame < c.startFrame + c.durationFrames
+    // 3. Smooth continuous Z-Axis camera motion for speaker video (no snap-back jitter)
+    const sortedCuts = [...cameraCuts].sort((a, b) => a.startFrame - b.startFrame);
+    const activeCutIdx = sortedCuts.findIndex(
+      (c) => currentFrame >= c.startFrame && currentFrame < c.startFrame + Math.max(1, c.durationFrames)
     );
+    const activeCut = activeCutIdx >= 0 ? sortedCuts[activeCutIdx] : undefined;
+    const prevCut = activeCutIdx > 0 ? sortedCuts[activeCutIdx - 1] : undefined;
+    const fromScale =
+      prevCut && (prevCut.action === 'micro_zoom' || prevCut.action === 'punch_zoom')
+        ? Math.min(1.12, Math.max(1.0, prevCut.targetScale || 1.04))
+        : 1.0;
 
     ctx.save();
 
     let targetScale = 1.0;
-    let targetX = 0;
-    let targetY = 0;
 
     if (activeCut && (!hasActiveBRollSlide || currentLayoutMode !== 'full_slide')) {
       const cutElapsed = currentFrame - activeCut.startFrame;
+      const durationFr = Math.max(1, activeCut.durationFrames || Math.round(fps * 3));
       if (activeCut.action === 'micro_zoom') {
-        const durationFr = activeCut.durationFrames || 100;
-        const microProgress = Math.min(1, cutElapsed / durationFr);
-        targetScale = 1.0 + 0.03 * microProgress;
+        const t = Math.min(1, Math.max(0, cutElapsed / durationFr));
+        const eased = 0.5 - 0.5 * Math.cos(Math.PI * t);
+        const endScale = activeCut.targetScale || 1.04;
+        const startS = Math.abs(fromScale - endScale) < 0.01 ? 1.0 : fromScale;
+        targetScale = startS + (endScale - startS) * eased;
       } else if (activeCut.action === 'punch_zoom') {
-        const punchProgress = Math.min(1, Math.max(0, cutElapsed / 5));
-        targetScale = 1.0 + 0.12 * (1 - Math.pow(1 - punchProgress, 4));
+        const punchT = Math.min(1, Math.max(0, cutElapsed / Math.max(8, Math.round(fps * 0.35))));
+        const eased = 1 - Math.pow(1 - punchT, 3);
+        const endScale = activeCut.targetScale || 1.09;
+        targetScale = fromScale + (endScale - fromScale) * eased;
       }
     }
 
-    // Render Speaker Video based on Layout Mode
+    // Render Speaker Video based on Layout Mode (aspect-ratio preserved)
     if (!hasActiveBRollSlide || currentLayoutMode === 'floating_hud') {
-      // Draw speaker full screen (with slight dimming if floating HUD is on top)
-      if (targetX !== 0 || targetY !== 0 || targetScale !== 1.0) {
-        const vidW = canvas.width * targetScale;
-        const vidH = canvas.height * targetScale;
-        const vidX = (canvas.width - vidW) / 2 + targetX;
-        const vidY = (canvas.height - vidH) / 2 + targetY;
-        ctx.drawImage(videoEl, vidX, vidY, vidW, vidH);
-      } else {
-        ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
-      }
+      drawVideoCover(0, 0, canvas.width, canvas.height, targetScale, 0.2);
       if (hasActiveBRollSlide && currentLayoutMode === 'floating_hud') {
-        ctx.fillStyle = 'rgba(3, 7, 18, 0.55)';
+        ctx.fillStyle = themeColors.isLight ? 'rgba(248, 250, 252, 0.28)' : 'rgba(3, 7, 18, 0.32)';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
       }
     } else if (currentLayoutMode === 'split_screen') {
-      // Top half reserved for card, bottom half shows speaker video
+      // Top half reserved for card, bottom half shows speaker video with crisp cover crop
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, canvas.height * 0.48, canvas.width, canvas.height * 0.52);
       ctx.clip();
-      ctx.drawImage(videoEl, 0, canvas.height * 0.1, canvas.width, canvas.height * 0.9);
+      drawVideoCover(0, canvas.height * 0.48, canvas.width, canvas.height * 0.52, targetScale, 0.15);
       ctx.restore();
     } else if (currentLayoutMode === 'pip_side_card') {
-      // Speaker in rounded PIP bubble at top-right
-      const pipW = 340;
-      const pipH = 340;
-      const pipX = canvas.width - pipW - 60;
-      const pipY = 140;
+      // Speaker in crisp rounded square card (never stretched oval) at bottom-left safe zone
+      const pipW = 360;
+      const pipH = 360;
+      const pipX = 56;
+      const pipY = canvas.height - pipH - 360;
       ctx.save();
-      safeRoundRect(pipX, pipY, pipW, pipH, 40);
+      safeRoundRect(pipX, pipY, pipW, pipH, 44);
       ctx.clip();
-      ctx.drawImage(videoEl, pipX - 100, pipY, pipW + 200, pipH + 50);
+      drawVideoCover(pipX, pipY, pipW, pipH, 1.05, 0.15);
       ctx.restore();
       ctx.save();
       ctx.strokeStyle = themeColors.accent;
       ctx.lineWidth = 4;
-      safeRoundRect(pipX, pipY, pipW, pipH, 40);
+      safeRoundRect(pipX, pipY, pipW, pipH, 44);
       ctx.stroke();
       ctx.restore();
     }

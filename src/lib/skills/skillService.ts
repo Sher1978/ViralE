@@ -27,7 +27,7 @@ export function buildDemoTimelineForSkill(skill: UserMontageSkill): ViraliTimeli
     width: 1080,
     height: 1920,
     fps: 30,
-    durationSec: 5.0,
+    durationSec: 7.5,
     inputMode: 'ai_voice',
     skillId: skill.id,
     watermark: false,
@@ -40,37 +40,57 @@ export function buildDemoTimelineForSkill(skill: UserMontageSkill): ViraliTimeli
       duckingLevel: 0.3,
       sfxEvents: [
         { id: 'demo_sfx_1', timeSec: 0.1, type: 'whoosh', volume: 0.6 },
-        { id: 'demo_sfx_2', timeSec: 2.6, type: 'pop', volume: 0.65 },
+        { id: 'demo_sfx_2', timeSec: 2.5, type: 'pop', volume: 0.65 },
+        { id: 'demo_sfx_3', timeSec: 5.0, type: 'click', volume: 0.6 },
       ],
     },
     cameraTrack: [
-      { id: 'demo_cam_1', startSec: 0, durationSec: 5, action: 'micro_zoom', targetScale: 1.05 },
+      { id: 'demo_cam_1', startSec: 0, durationSec: 7.5, action: 'micro_zoom', targetScale: 1.05 },
     ],
     bRollTrack: [],
     overlayScenes: [
       {
         id: 'demo_quote_1',
         startSec: 0.15,
-        endSec: 2.4,
+        endSec: 2.45,
         type: 'kinetic_quote',
         layoutMode: 'floating_hud',
-        visualSeed: 17,
+        visualSeed: 14,
         props: {
+          title: 'ВАШ СТИЛЬ',
           quoteText: skill.name || 'Ваш фирменный стиль',
-          author: skill.design_tokens?.styleName || 'Virali Skill',
-          highlightKeywords: ['стиль', 'Virali'],
+          author: skill.design_tokens?.styleName || 'Virali Studio',
+          highlightKeywords: ['стиль', 'фирменный'],
         },
       },
       {
-        id: 'demo_stat_1',
+        id: 'demo_chart_1',
         startSec: 2.55,
         endSec: 4.95,
-        type: 'stat_callout',
-        layoutMode: 'floating_hud',
-        visualSeed: 42,
+        type: 'chart',
+        layoutMode: 'split_screen',
+        chartVariant: 'radial_gauge',
+        visualSeed: 52,
         props: {
-          statValue: '+320%',
-          statLabel: `Ритм ~${skill.pacing_metrics?.avgCutIntervalSec || 3.5}с · ${skill.design_tokens?.googleFonts?.heading || 'Space Grotesk'}`,
+          title: 'УДЕРЖАНИЕ',
+          values: [84],
+          labels: ['до конца'],
+          statLabel: `Ритм ~${skill.pacing_metrics?.avgCutIntervalSec || 3.5}с`,
+        },
+      },
+      {
+        id: 'demo_cmp_1',
+        startSec: 5.05,
+        endSec: 7.4,
+        type: 'comparison_card',
+        layoutMode: 'floating_hud',
+        visualSeed: 83,
+        props: {
+          title: 'ДО / ПОСЛЕ',
+          beforeTitle: 'Вручную',
+          beforeValue: '4 часа',
+          afterTitle: 'Авто',
+          afterValue: '5 минут',
         },
       },
     ],
@@ -175,7 +195,18 @@ export function sanitizeDesignTokens(raw: any): SkillDesignTokens {
     cardGeometry: ['rounded_modern', 'sharp_brutalist', 'pill_soft', 'minimal_borderless', 'hud_tech'].includes(raw?.cardGeometry)
       ? raw.cardGeometry
       : base.cardGeometry,
-    backgroundPattern: ['aurora_ring', 'tech_grid', 'minimal_dots', 'clean_gradient', 'diagonal_mesh'].includes(raw?.backgroundPattern)
+    backgroundPattern: [
+      'aurora_ring',
+      'tech_grid',
+      'minimal_dots',
+      'clean_gradient',
+      'diagonal_mesh',
+      'mesh_gradient',
+      'film_grain',
+      'paper_texture',
+      'concentric_waves',
+      'spotlight_studio',
+    ].includes(raw?.backgroundPattern)
       ? raw.backgroundPattern
       : base.backgroundPattern,
     gsapEase: ['back.out(1.7)', 'power3.out', 'elastic.out(1, 0.5)'].includes(raw?.gsapEase)

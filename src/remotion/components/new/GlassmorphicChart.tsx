@@ -32,43 +32,49 @@ export const GlassmorphicChart: React.FC<GlassmorphicChartProps> = ({ props, vis
   const opacity = interpolate(cardSpring, [0, 1], [0, 1]);
   const translateX = interpolate(cardSpring, [0, 1], [40, 0]);
 
-  const values = props.values && props.values.length > 0 ? props.values : [30, 55, 80, 95];
+  if (!props.values || !Array.isArray(props.values) || props.values.length < 2) {
+    return null;
+  }
+  const values = props.values.slice(0, 6);
   const labels = props.labels && props.labels.length === values.length
     ? props.labels
-    : values.map((_, i) => `Q${i + 1}`);
+    : values.map((_, i) => `${i + 1}`);
 
-  const title = props.title || 'Growth Matrix';
+  const title = props.title || '';
   const statValue = props.statValue || '';
 
   return (
     <div
-      className="absolute right-[5%] top-[20%] w-[48%] p-6 backdrop-blur-2xl overflow-hidden z-20"
+      className="absolute right-[5%] top-[18%] w-[48%] p-6 backdrop-blur-2xl overflow-hidden z-20"
       style={{
         ...themeStyles.cardStyle,
         transform: `translateX(${translateX}px) scale(${scale}) rotate(${seedJitterDeg}deg)`,
         opacity
       }}
     >
-      {/* Header section with pulsating neon marker */}
-      <div className="flex items-center justify-between mb-4 pb-2 border-b border-white/10">
+      {/* Header section */}
+      {(title || statValue) && (
+      <div className="flex items-center justify-between mb-4 pb-2" style={{ borderBottom: `1px solid ${themeStyles.cardBorder}` }}>
         <div className="flex items-center gap-2.5">
-          <div 
-            className="w-3.5 h-3.5 rounded-full animate-pulse" 
-            style={{ 
+          <div
+            className="w-3 h-3 rounded-full"
+            style={{
               backgroundColor: themeStyles.accentPrimary,
               boxShadow: `0 0 12px ${themeStyles.accentPrimary}`
-            }} 
+            }}
           />
-          <h3 
+          {title && (
+          <h3
             className="text-lg font-bold"
-            style={{ 
-              color: themeStyles.accentPrimary,
+            style={{
+              color: themeStyles.textPrimary,
               fontFamily: themeStyles.fontFamily,
               textTransform: themeStyles.headerTransform
             }}
           >
             {title}
           </h3>
+          )}
         </div>
         {statValue && (
           <span 
@@ -83,6 +89,7 @@ export const GlassmorphicChart: React.FC<GlassmorphicChartProps> = ({ props, vis
           </span>
         )}
       </div>
+      )}
 
       {/* Chart Bars Section */}
       <div className="flex items-end gap-3.5 h-48 pt-6 pb-2 relative">
@@ -115,7 +122,7 @@ export const GlassmorphicChart: React.FC<GlassmorphicChartProps> = ({ props, vis
                 style={{ borderRadius: themeStyles.borderRadius === '0px' ? '0px' : '8px 8px 0 0' }}
               >
                 <div
-                  className="w-full transition-all shadow-md"
+                  className="w-full shadow-md"
                   style={{ 
                     height: `${barHeightPct}%`,
                     background: themeStyles.accentGradient,
