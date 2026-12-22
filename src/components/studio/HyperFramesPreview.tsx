@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Play, Pause, RotateCcw, Wrench, Sparkles, Check, Loader2 } from 'lucide-react';
+import { Play, Pause, RotateCcw, Wrench, Sparkles, Check, Loader2, Volume2, VolumeX } from 'lucide-react';
 import { compileTimelineToHyperframesHtml } from '@/lib/hyperframes/compiler';
 import type { ViraliTimeline } from '@/lib/types/viraliTimeline';
 
@@ -27,6 +27,8 @@ export const HyperFramesPreview: React.FC<HyperFramesPreviewProps> = ({
   const lastTimeRef = useRef<number>(0);
   const lastMediaKeyRef = useRef<string>('');
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isReady, setIsReady] = useState(false);
+  const [sfxMuted, setSfxMuted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [selectedSceneId, setSelectedSceneId] = useState<string | undefined>(undefined);
   const [showPatchBox, setShowPatchBox] = useState(false);
@@ -43,17 +45,22 @@ export const HyperFramesPreview: React.FC<HyperFramesPreviewProps> = ({
 
   useEffect(() => {
     setIsPlaying(false);
+    setIsReady(false);
     if (lastMediaKeyRef.current !== mediaKey) {
       lastMediaKeyRef.current = mediaKey;
       lastTimeRef.current = 0;
       setCurrentTime(0);
     }
+    const timer = setTimeout(() => setIsReady(true), 1200);
+    return () => clearTimeout(timer);
   }, [compiledHtml, mediaKey]);
 
   useEffect(() => {
     const onMsg = (ev: MessageEvent) => {
       const msg = ev.data || {};
-      if (msg.type === 'TIME_UPDATE' && typeof msg.timeSec === 'number') {
+      if (msg.type === 'READY') {
+        setIsReady(true);
+      } else if (msg.type === 'TIME_UPDATE' && typeof msg.timeSec === 'number') {
         lastTimeRef.current = msg.timeSec;
         setCurrentTime(msg.timeSec);
       } else if (msg.type === 'ENDED') {
@@ -129,11 +136,18 @@ export const HyperFramesPreview: React.FC<HyperFramesPreviewProps> = ({
           title="Virali HyperFrames Preview"
           className="w-full h-full border-0 bg-black"
           onLoad={() => {
+            postToFrame({ type: 'SET_MUTE', muted: sfxMuted });
             if (lastTimeRef.current > 0.05) {
               setTimeout(() => postToFrame({ type: 'SEEK', timeSec: lastTimeRef.current }), 40);
             }
           }}
         />
+
+        {!isReady && (
+          <div className="absolute inset-0 bg-black/45 backdrop-blur-sm flex items-center justify-center pointer-events-none">
+            <Loader2 size={24} className="animate-spin text-purple-300" />
+          </div>
+        )}
 
         <button
           type="button"
@@ -142,6 +156,19 @@ export const HyperFramesPreview: React.FC<HyperFramesPreviewProps> = ({
           title={isPlaying ? 'Пауза' : 'Воспроизвести'}
         >
           {isPlaying ? <Pause size={16} /> : <Play size={16} className="ml-0.5" />}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            const next = !sfxMuted;
+            setSfxMuted(next);
+            postToFrame({ type: 'SET_MUTE', muted: next });
+          }}
+          className="absolute bottom-3 left-14 w-9 h-9 rounded-full bg-black/65 border border-white/15 text-white/85 flex items-center justify-center hover:bg-white/20 active:scale-95 transition-all backdrop-blur-md"
+          title={sfxMuted ? 'Включить SFX' : 'Выключить SFX'}
+        >
+          {sfxMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
         </button>
 
         <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-black/75 border border-white/15 text-[10px] font-mono text-white/90 backdrop-blur-md">

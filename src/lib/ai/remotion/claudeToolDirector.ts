@@ -191,34 +191,53 @@ export async function generateVideoTimelineViaTools({
 Позови все нужные инструменты для формирования полной композиции роликов!
 `;
 
-  const modelName = process.env.ANTHROPIC_MODEL || 'claude-3-5-sonnet-20241022';
-
-  const response = await anthropic.messages.create(
-    {
-      model: modelName,
-      max_tokens: 4096,
-      system: [
-        {
-          type: 'text',
-          text: manifestoSystemPrompt,
-          cache_control: { type: 'ephemeral' }
-        }
-      ],
-      messages: [
-        {
-          role: 'user',
-          content: `Проанализируй данный транскрипт и вызови инструменты режиссуры:\n\nТранскрипт: ${JSON.stringify(transcriptData.slice(0, 100))}\n\nЦель и бриф: ${userIntent}`
-        }
-      ],
-      tools: ANTHROPIC_TOOL_DEFINITIONS,
-      tool_choice: { type: 'auto' }
-    },
-    {
-      headers: {
-        'anthropic-beta': 'prompt-caching-2024-07-31'
-      }
-    }
+  const modelCandidates = Array.from(
+    new Set(
+      [
+        process.env.ANTHROPIC_MODEL,
+        'claude-sonnet-4-20250514',
+        'claude-3-7-sonnet-latest',
+        'claude-3-5-sonnet-latest',
+        'claude-3-5-sonnet-20241022',
+      ].filter((m): m is string => Boolean(m && m.trim()))
+    )
   );
+
+  let response: Anthropic.Message | null = null;
+  let lastModelErr: any = null;
+  for (const modelName of modelCandidates) {
+    try {
+      response = await anthropic.messages.create({
+        model: modelName,
+        max_tokens: 4096,
+        system: [
+          {
+            type: 'text',
+            text: manifestoSystemPrompt,
+            cache_control: { type: 'ephemeral' }
+          }
+        ],
+        messages: [
+          {
+            role: 'user',
+            content: `Проанализируй данный транскрипт и вызови инструменты режиссуры:\n\nТранскрипт: ${JSON.stringify(transcriptData.slice(0, 100))}\n\nЦель и бриф: ${userIntent}`
+          }
+        ],
+        tools: ANTHROPIC_TOOL_DEFINITIONS,
+        tool_choice: { type: 'auto' }
+      });
+      break;
+    } catch (modelErr: any) {
+      lastModelErr = modelErr;
+      if (modelErr?.status === 401 || String(modelErr?.message || '').includes('API key')) {
+        throw modelErr;
+      }
+      console.warn(`[ClaudeToolDirector] Model ${modelName} failed, trying next:`, modelErr?.message || modelErr);
+    }
+  }
+  if (!response) {
+    throw lastModelErr || new Error('All Anthropic candidate models failed');
+  }
 
   const cameraCuts: CameraCut[] = [];
   const bRollElements: BRollElement[] = [];

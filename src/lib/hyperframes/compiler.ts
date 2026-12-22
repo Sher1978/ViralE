@@ -598,6 +598,101 @@ export function compileTimelineToHyperframesHtml(
       let isPlaying = false;
       let rafId = null;
       let lastWallClock = 0;
+      let sfxMuted = false;
+      let audioCtx = null;
+      const triggeredSfx = new Set();
+
+      // Synthesized WebAudio SFX for preview mode (zero external files, zero CORS issues)
+      function ensureAudioCtx() {
+        if (mode !== 'preview' || sfxMuted) return null;
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          try { audioCtx = new Ctx(); } catch (e) { return null; }
+        }
+        if (audioCtx.state === 'suspended') {
+          try { audioCtx.resume(); } catch (e) {}
+        }
+        return audioCtx;
+      }
+
+      function playSfx(type, volume) {
+        const ctx = ensureAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const vol = Math.min(0.45, Math.max(0.05, Number(volume) || 0.25)) * 0.45;
+        try {
+          if (type === 'pop') {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(160, now + 0.11);
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(now); osc.stop(now + 0.14);
+          } else if (type === 'click') {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(1400, now);
+            osc.frequency.exponentialRampToValueAtTime(420, now + 0.035);
+            gain.gain.setValueAtTime(vol * 0.9, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(now); osc.stop(now + 0.05);
+          } else if (type === 'riser') {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sawtooth';
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(220, now);
+            filter.frequency.exponentialRampToValueAtTime(2200, now + 0.35);
+            osc.frequency.setValueAtTime(140, now);
+            osc.frequency.exponentialRampToValueAtTime(560, now + 0.35);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(vol * 0.5, now + 0.25);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+            osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+            osc.start(now); osc.stop(now + 0.4);
+          } else {
+            // whoosh / glitch: short filtered noise sweep
+            const len = Math.floor(ctx.sampleRate * 0.22);
+            const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+            const ch = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+            const src = ctx.createBufferSource();
+            src.buffer = buf;
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(type === 'glitch' ? 1800 : 380, now);
+            filter.frequency.exponentialRampToValueAtTime(type === 'glitch' ? 420 : 1900, now + 0.2);
+            filter.Q.value = type === 'glitch' ? 5 : 1.4;
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(vol * 0.85, now + 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+            src.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+            src.start(now);
+          }
+        } catch (e) {}
+      }
+
+      function checkSfxCues(prevT, nextT) {
+        if (mode !== 'preview' || sfxMuted) return;
+        const events = cfg.sfxEvents || [];
+        for (let i = 0; i < events.length; i++) {
+          const ev = events[i];
+          const key = ev.id || (ev.type + '_' + i);
+          if (triggeredSfx.has(key)) continue;
+          if (ev.timeSec >= prevT - 0.04 && ev.timeSec <= nextT + 0.03) {
+            triggeredSfx.add(key);
+            playSfx(ev.type, ev.volume);
+          }
+        }
+      }
 
       // Deterministic seek API for both HyperFrames CLI render & browser preview scrubber
       window.__viraliSeek = function (timeSec) {
@@ -669,11 +764,16 @@ export function compileTimelineToHyperframesHtml(
         if (currentVirtualTime >= (cfg.durationSec || 15)) {
           currentVirtualTime = 0;
           isPlaying = false;
+          triggeredSfx.clear();
           if (activeClockMedia) { try { activeClockMedia.pause(); } catch (e) {} }
           window.__viraliSeek(0);
           window.parent.postMessage({ type: 'ENDED' }, '*');
           return;
         }
+
+        const prevTimeForSfx = lastSfxTime;
+        lastSfxTime = currentVirtualTime;
+        checkSfxCues(prevTimeForSfx, currentVirtualTime);
 
         masterTl.time(currentVirtualTime, false);
         updateWordHighlights(currentVirtualTime);
@@ -681,13 +781,21 @@ export function compileTimelineToHyperframesHtml(
         rafId = requestAnimationFrame(tick);
       }
 
+      let lastSfxTime = 0;
+
       window.addEventListener('message', function (ev) {
         const msg = ev.data || {};
         if (msg.type === 'SEEK') {
+          triggeredSfx.clear();
+          lastSfxTime = Number(msg.timeSec) || 0;
           window.__viraliSeek(msg.timeSec);
+        } else if (msg.type === 'SET_MUTE') {
+          sfxMuted = Boolean(msg.muted);
         } else if (msg.type === 'PLAY') {
           isPlaying = true;
           lastWallClock = performance.now();
+          lastSfxTime = currentVirtualTime;
+          ensureAudioCtx();
           if (activeClockMedia) {
             activeClockMedia.play().catch(function () {});
           }
@@ -701,6 +809,17 @@ export function compileTimelineToHyperframesHtml(
           if (rafId) cancelAnimationFrame(rafId);
         }
       });
+
+      // Notify parent when fonts/frame are ready so preview hides loading shimmer smoothly
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function () {
+          window.parent.postMessage({ type: 'READY' }, '*');
+        }).catch(function () {
+          window.parent.postMessage({ type: 'READY' }, '*');
+        });
+      } else {
+        window.parent.postMessage({ type: 'READY' }, '*');
+      }
 
       // Initial seek to frame 0
       window.__viraliSeek(0);

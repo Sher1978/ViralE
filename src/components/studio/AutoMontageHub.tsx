@@ -75,12 +75,54 @@ export const AutoMontageHub: React.FC<AutoMontageHubProps> = ({
     } catch { /* ignore */ }
   };
 
+  const renderStorageKey = `virali_hf_job_${projectId || 'global'}`;
+
+  const startPollingJob = (jobId: string) => {
+    if (pollRef.current) clearInterval(pollRef.current);
+    pollRef.current = setInterval(async () => {
+      try {
+        const stRes = await fetch(`/api/render/hyperframes?jobId=${encodeURIComponent(jobId)}`);
+        const stData = await stRes.json();
+        if (stRes.ok && stData.job) {
+          setRenderJob(stData.job);
+          if (stData.job.status === 'completed' || stData.job.status === 'failed') {
+            clearInterval(pollRef.current);
+            pollRef.current = null;
+          }
+        }
+      } catch { /* ignore */ }
+    }, 2500);
+  };
+
   useEffect(() => {
     loadSkills();
+
+    // Resume last cloud render job after page reload
+    const savedJobId = typeof window !== 'undefined' ? window.localStorage.getItem(renderStorageKey) : null;
+    const restoreUrl = savedJobId
+      ? `/api/render/hyperframes?jobId=${encodeURIComponent(savedJobId)}`
+      : projectId
+        ? `/api/render/hyperframes?projectId=${encodeURIComponent(projectId)}`
+        : null;
+
+    if (restoreUrl) {
+      fetch(restoreUrl)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.job) {
+            setRenderJob(data.job);
+            if (data.job.status === 'queued' || data.job.status === 'processing') {
+              startPollingJob(data.job.id);
+            }
+          }
+        })
+        .catch(() => {});
+    }
+
     return () => {
       if (pollRef.current) clearInterval(pollRef.current);
     };
-  }, []);
+  }, [projectId]);
 
   const handleFileUpload = async (file: File, kind: 'video' | 'audio') => {
     setUploadingSource(true);
@@ -220,22 +262,11 @@ export const AutoMontageHub: React.FC<AutoMontageHubProps> = ({
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Не удалось запустить рендер');
       }
+      if (typeof window !== 'undefined' && data.jobId) {
+        try { window.localStorage.setItem(renderStorageKey, data.jobId); } catch { /* ignore */ }
+      }
       setRenderJob({ id: data.jobId, status: 'queued', progress: 0, status_message: 'В очереди...' });
-
-      if (pollRef.current) clearInterval(pollRef.current);
-      pollRef.current = setInterval(async () => {
-        try {
-          const stRes = await fetch(`/api/render/hyperframes?jobId=${data.jobId}`);
-          const stData = await stRes.json();
-          if (stRes.ok && stData.job) {
-            setRenderJob(stData.job);
-            if (stData.job.status === 'completed' || stData.job.status === 'failed') {
-              clearInterval(pollRef.current);
-              pollRef.current = null;
-            }
-          }
-        } catch { /* ignore */ }
-      }, 2500);
+      startPollingJob(data.jobId);
     } catch (e: any) {
       setError(e.message);
     } finally {

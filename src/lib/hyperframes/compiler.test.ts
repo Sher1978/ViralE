@@ -112,4 +112,14 @@ describe('HyperFrames Compiler', () => {
     const firstChunkLastWord = payload.captionChunks[0].words[payload.captionChunks[0].words.length - 1].word.toLowerCase();
     expect(firstChunkLastWord).not.toBe('с');
   });
+
+  it('includes WebAudio SFX playback and READY handshake hooks for preview mode', () => {
+    const preset = SYSTEM_SKILL_PRESETS[0];
+    const demo = buildDemoTimelineForSkill(preset);
+    const html = compileTimelineToHyperframesHtml(demo, { mode: 'preview' });
+    expect(html).toContain('function playSfx(');
+    expect(html).toContain('function checkSfxCues(');
+    expect(html).toContain("msg.type === 'SET_MUTE'");
+    expect(html).toContain("type: 'READY'");
+  });
 });

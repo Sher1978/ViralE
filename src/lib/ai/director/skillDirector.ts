@@ -205,29 +205,53 @@ export async function runSkillDrivenDirector(params: RunSkillDirectorParams): Pr
   const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
   let usedProvider = 'procedural';
 
-  // 1. Primary: Claude Tool Calling with Prompt Caching
+  // 1. Primary: Claude Tool Calling with modern model fallback & Prompt Caching
   if (anthropicKey) {
     try {
       const anthropic = getAnthropicClient(anthropicKey);
       const tools = params.allowCustomHtmlL2 ? [...DIRECTOR_TOOLS, CUSTOM_HTML_TOOL] : DIRECTOR_TOOLS;
-      const modelName = process.env.ANTHROPIC_MODEL || 'claude-3-5-sonnet-20241022';
-
-      const response = await anthropic.messages.create(
-        {
-          model: modelName,
-          max_tokens: 4096,
-          system: [{ type: 'text', text: systemPrompt, cache_control: { type: 'ephemeral' } }],
-          messages: [
-            {
-              role: 'user',
-              content: `Собери полный монтажный таймлайн вызовами инструментов для следующего пословного транскрипта:\n\n${wordsTranscript.slice(0, 12000)}`,
-            },
-          ],
-          tools,
-          tool_choice: { type: 'auto' },
-        },
-        { headers: { 'anthropic-beta': 'prompt-caching-2024-07-31' } }
+      const modelCandidates = Array.from(
+        new Set(
+          [
+            process.env.ANTHROPIC_MODEL,
+            'claude-sonnet-4-20250514',
+            'claude-3-7-sonnet-latest',
+            'claude-3-5-sonnet-latest',
+            'claude-3-5-sonnet-20241022',
+          ].filter((m): m is string => Boolean(m && m.trim()))
+        )
       );
+
+      let response: Anthropic.Message | null = null;
+      let lastModelErr: any = null;
+      for (const modelName of modelCandidates) {
+        try {
+          response = await anthropic.messages.create({
+            model: modelName,
+            max_tokens: 4096,
+            system: [{ type: 'text', text: systemPrompt, cache_control: { type: 'ephemeral' } }],
+            messages: [
+              {
+                role: 'user',
+                content: `Собери полный монтажный таймлайн вызовами инструментов для следующего пословного транскрипта:\n\n${wordsTranscript.slice(0, 12000)}`,
+              },
+            ],
+            tools,
+            tool_choice: { type: 'auto' },
+          });
+          console.log(`[SkillDirector] Directed via Anthropic model: ${modelName}`);
+          break;
+        } catch (modelErr: any) {
+          lastModelErr = modelErr;
+          if (modelErr?.status === 401 || String(modelErr?.message || '').includes('API key')) {
+            throw modelErr;
+          }
+          console.warn(`[SkillDirector] Model ${modelName} failed, trying next:`, modelErr?.message || modelErr);
+        }
+      }
+      if (!response) {
+        throw lastModelErr || new Error('All Anthropic candidate models failed');
+      }
 
       let idx = 0;
       for (const block of response.content) {

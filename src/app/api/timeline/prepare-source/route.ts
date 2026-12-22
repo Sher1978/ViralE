@@ -3,6 +3,8 @@ import { getAuthContext } from '@/lib/auth';
 import { checkPlanEntitlement } from '@/lib/pricing';
 import { buildJumpCutTimeline } from '@/lib/timeline/jumpCut';
 import { getSkillWithAssets } from '@/lib/skills/skillService';
+import { POST as transcribePost } from '@/app/api/ai/transcribe/route';
+import { POST as ttsPost } from '@/app/api/ai/tts/route';
 import type { InputMode, WordTiming } from '@/lib/types/viraliTimeline';
 
 export const maxDuration = 120;
@@ -58,7 +60,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, error: 'scriptText is required for ai_voice mode' }, { status: 400 });
       }
 
-      const ttsRes = await fetch(`${origin}/api/ai/tts`, {
+      const ttsReq = new NextRequest(`${origin}/api/ai/tts`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -74,6 +76,7 @@ export async function POST(req: NextRequest) {
         }),
       });
 
+      const ttsRes = await ttsPost(ttsReq);
       const ttsData = await ttsRes.json();
       if (!ttsRes.ok || !ttsData.success) {
         return NextResponse.json(
@@ -109,7 +112,7 @@ export async function POST(req: NextRequest) {
       const form = new FormData();
       form.append('fileUrl', mediaUrl);
 
-      const trRes = await fetch(`${origin}/api/ai/transcribe`, {
+      const trReq = new NextRequest(`${origin}/api/ai/transcribe`, {
         method: 'POST',
         headers: {
           ...(authHeader ? { Authorization: authHeader } : {}),
@@ -118,6 +121,7 @@ export async function POST(req: NextRequest) {
         body: form,
       });
 
+      const trRes = await transcribePost(trReq);
       const trData = await trRes.json();
       if (!trRes.ok) {
         return NextResponse.json(

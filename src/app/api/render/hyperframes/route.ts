@@ -147,17 +147,20 @@ export async function GET(req: NextRequest) {
     const { user, supabase } = await getAuthContext();
     const { searchParams } = new URL(req.url);
     const jobId = searchParams.get('jobId');
+    const projectId = searchParams.get('projectId');
 
-    if (!jobId) {
-      return NextResponse.json({ success: false, error: 'jobId is required' }, { status: 400 });
+    if (!jobId && !projectId) {
+      return NextResponse.json({ success: false, error: 'jobId or projectId is required' }, { status: 400 });
     }
 
-    const { data: job, error } = await supabase
+    const query = supabase
       .from('render_jobs')
       .select('id, status, progress, status_message, output_url, error_log, credits_charged, credits_refunded, created_at, completed_at')
-      .eq('id', jobId)
-      .eq('user_id', user.id)
-      .single();
+      .eq('user_id', user.id);
+
+    const { data: job, error } = jobId
+      ? await query.eq('id', jobId).single()
+      : await query.eq('project_id', projectId!).eq('engine', 'hyperframes').order('created_at', { ascending: false }).limit(1).maybeSingle();
 
     if (error || !job) {
       return NextResponse.json({ success: false, error: 'Render job not found' }, { status: 404 });
