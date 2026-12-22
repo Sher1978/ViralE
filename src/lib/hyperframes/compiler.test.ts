@@ -90,4 +90,26 @@ describe('HyperFrames Compiler', () => {
       expect(html.length).toBeGreaterThan(2000);
     }
   });
+
+  it('avoids leaving dangling Russian prepositions at the end of caption chunks', () => {
+    const base = SYSTEM_SKILL_PRESETS[0];
+    const timeline: ViraliTimeline = {
+      ...buildDemoTimelineForSkill(base),
+      words: [
+        { word: 'Мы', startSec: 0.1, endSec: 0.3 },
+        { word: 'работаем', startSec: 0.3, endSec: 0.8 },
+        { word: 'с', startSec: 0.8, endSec: 0.9 },
+        { word: 'масштабированием', startSec: 0.9, endSec: 1.6 },
+        { word: 'бизнеса', startSec: 1.6, endSec: 2.1 },
+      ],
+    };
+    const html = compileTimelineToHyperframesHtml(timeline, { mode: 'preview' });
+    // Extract caption chunk JSON payload inside #virali-timeline-data
+    const match = html.match(/id="virali-timeline-data">([\s\S]*?)<\/script>/);
+    expect(match).toBeTruthy();
+    const payload = JSON.parse(match![1]);
+    expect(payload.captionChunks.length).toBeGreaterThanOrEqual(2);
+    const firstChunkLastWord = payload.captionChunks[0].words[payload.captionChunks[0].words.length - 1].word.toLowerCase();
+    expect(firstChunkLastWord).not.toBe('с');
+  });
 });

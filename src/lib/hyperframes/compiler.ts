@@ -13,38 +13,72 @@ interface CaptionChunk {
   words: WordTiming[];
 }
 
-function groupWordsIntoCaptionChunks(words: WordTiming[], maxWordsPerChunk = 3): CaptionChunk[] {
+const DANGLING_WORDS = new Set([
+  'в', 'во', 'на', 'с', 'со', 'к', 'ко', 'о', 'об', 'у', 'и', 'а', 'но', 'не', 'ни',
+  'по', 'за', 'из', 'от', 'до', 'для', 'при', 'без', 'под', 'над', 'про', 'как', 'что',
+  'a', 'an', 'the', 'to', 'in', 'of', 'at', 'on', 'or', 'by', 'as', 'is', 'if', 'and', 'but',
+]);
+
+function groupWordsIntoCaptionChunks(
+  words: WordTiming[],
+  maxWordsPerChunk = 4,
+  maxCharsPerChunk = 24
+): CaptionChunk[] {
   if (!Array.isArray(words) || words.length === 0) return [];
   const chunks: CaptionChunk[] = [];
   let buf: WordTiming[] = [];
+  let bufChars = 0;
 
-  for (let i = 0; i < words.length; i++) {
-    const w = words[i];
-    buf.push(w);
-    const next = words[i + 1];
-    const gap = next ? next.startSec - w.endSec : 99;
-    const endsSentence = /[.!?]$/.test(w.word);
-
-    if (buf.length >= maxWordsPerChunk || gap > 0.45 || endsSentence) {
-      chunks.push({
-        id: `cap_${chunks.length}`,
-        startSec: buf[0].startSec,
-        endSec: buf[buf.length - 1].endSec,
-        words: buf,
-      });
-      buf = [];
-    }
-  }
-
-  if (buf.length > 0) {
+  const flush = () => {
+    if (buf.length === 0) return;
     chunks.push({
       id: `cap_${chunks.length}`,
       startSec: buf[0].startSec,
       endSec: buf[buf.length - 1].endSec,
       words: buf,
     });
+    buf = [];
+    bufChars = 0;
+  };
+
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    const wordText = String(w.word || '').trim();
+    if (!wordText) continue;
+    const nextLen = wordText.length + (buf.length > 0 ? 1 : 0);
+
+    // Flush before adding if adding this word would overflow char budget (unless current buffer is empty)
+    if (buf.length > 0 && bufChars + nextLen > maxCharsPerChunk) {
+      const lastWord = buf[buf.length - 1];
+      const cleanLast = lastWord.word.toLowerCase().replace(/[.,!?;:«»"'—-]/g, '');
+      // Avoid leaving a dangling preposition/conjunction at the end of a caption chunk
+      if (buf.length >= 2 && DANGLING_WORDS.has(cleanLast)) {
+        const carry = buf.pop()!;
+        flush();
+        buf.push(carry);
+        bufChars = carry.word.length;
+      } else {
+        flush();
+      }
+    }
+
+    buf.push(w);
+    bufChars += wordText.length + (buf.length > 1 ? 1 : 0);
+
+    const next = words[i + 1];
+    const gap = next ? next.startSec - w.endSec : 99;
+    const endsSentence = /[.!?…]$/.test(wordText);
+    const cleanCur = wordText.toLowerCase().replace(/[.,!?;:«»"'—-]/g, '');
+    const isDangling = DANGLING_WORDS.has(cleanCur);
+
+    if (endsSentence || gap > 0.45 || (buf.length >= maxWordsPerChunk && !isDangling)) {
+      flush();
+    } else if (buf.length >= maxWordsPerChunk + 1) {
+      flush();
+    }
   }
 
+  flush();
   return chunks;
 }
 

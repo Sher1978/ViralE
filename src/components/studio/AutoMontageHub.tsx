@@ -68,7 +68,8 @@ export const AutoMontageHub: React.FC<AutoMontageHubProps> = ({
         setSkills(userSkills);
         setPresets(sysPresets);
         if (userSkills.length > 0 && selectedSkillId.startsWith('preset_')) {
-          setSelectedSkillId(userSkills[0].id);
+          const defaultSkill = userSkills.find((s) => s.is_default) || userSkills[0];
+          setSelectedSkillId(defaultSkill.id);
         }
       }
     } catch { /* ignore */ }
@@ -558,6 +559,47 @@ export const AutoMontageHub: React.FC<AutoMontageHubProps> = ({
           </div>
 
           <div className="lg:col-span-2 space-y-4 rounded-3xl p-5 bg-[#0B1229]/80 border border-white/10">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-cyan-400">Мгновенная примерка</p>
+              <h3 className="text-sm font-black text-white mt-0.5">Сменить стиль без перезапуска ИИ</h3>
+              <div className="mt-2.5 flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
+                {allSkills.map((sk) => {
+                  const active = (timeline.skillId || selectedSkillId) === sk.id;
+                  return (
+                    <button
+                      key={sk.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedSkillId(sk.id);
+                        setTimeline((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                skillId: sk.id,
+                                designTokens: sk.design_tokens,
+                              }
+                            : prev
+                        );
+                      }}
+                      className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 border transition-all ${
+                        active
+                          ? 'bg-purple-600/30 border-purple-400 text-white'
+                          : 'bg-white/5 border-white/10 text-white/70 hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/30"
+                        style={{ backgroundColor: sk.design_tokens?.palette?.accentPrimary || '#38BDF8' }}
+                      />
+                      <span className="truncate max-w-[140px]">{sk.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="h-px bg-white/10" />
+
             <div>
               <p className="text-[10px] font-black uppercase tracking-widest text-purple-400">Экспорт 1080p MP4</p>
               <h3 className="text-lg font-black text-white">Финальный облачный рендер</h3>

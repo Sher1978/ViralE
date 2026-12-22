@@ -24,6 +24,8 @@ export const HyperFramesPreview: React.FC<HyperFramesPreviewProps> = ({
   className = '',
 }) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const lastTimeRef = useRef<number>(0);
+  const lastMediaKeyRef = useRef<string>('');
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [selectedSceneId, setSelectedSceneId] = useState<string | undefined>(undefined);
@@ -37,22 +39,31 @@ export const HyperFramesPreview: React.FC<HyperFramesPreviewProps> = ({
     [timeline]
   );
 
+  const mediaKey = `${timeline.audio?.masterVideoUrl || ''}|${timeline.audio?.masterAudioUrl || ''}`;
+
   useEffect(() => {
     setIsPlaying(false);
-    setCurrentTime(0);
-  }, [compiledHtml]);
+    if (lastMediaKeyRef.current !== mediaKey) {
+      lastMediaKeyRef.current = mediaKey;
+      lastTimeRef.current = 0;
+      setCurrentTime(0);
+    }
+  }, [compiledHtml, mediaKey]);
 
   useEffect(() => {
     const onMsg = (ev: MessageEvent) => {
       const msg = ev.data || {};
       if (msg.type === 'TIME_UPDATE' && typeof msg.timeSec === 'number') {
+        lastTimeRef.current = msg.timeSec;
         setCurrentTime(msg.timeSec);
       } else if (msg.type === 'ENDED') {
         setIsPlaying(false);
+        lastTimeRef.current = 0;
         setCurrentTime(0);
       } else if (msg.type === 'SCENE_CLICK') {
         setSelectedSceneId(msg.sceneId);
         if (typeof msg.timeSec === 'number') {
+          lastTimeRef.current = msg.timeSec;
           setCurrentTime(msg.timeSec);
         }
         if (onPatchTimeline) {
@@ -79,6 +90,7 @@ export const HyperFramesPreview: React.FC<HyperFramesPreviewProps> = ({
   };
 
   const handleSeek = (t: number) => {
+    lastTimeRef.current = t;
     setCurrentTime(t);
     postToFrame({ type: 'SEEK', timeSec: t });
   };
@@ -116,6 +128,11 @@ export const HyperFramesPreview: React.FC<HyperFramesPreviewProps> = ({
           allow="autoplay"
           title="Virali HyperFrames Preview"
           className="w-full h-full border-0 bg-black"
+          onLoad={() => {
+            if (lastTimeRef.current > 0.05) {
+              setTimeout(() => postToFrame({ type: 'SEEK', timeSec: lastTimeRef.current }), 40);
+            }
+          }}
         />
 
         <button

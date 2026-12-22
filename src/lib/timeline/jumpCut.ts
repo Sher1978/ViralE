@@ -3,6 +3,8 @@ import type { KeepSegment, WordTiming } from '@/lib/types/viraliTimeline';
 export interface JumpCutOptions {
   minPauseSec?: number;
   paddingSec?: number;
+  paddingBeforeSec?: number;
+  paddingAfterSec?: number;
   enabled?: boolean;
 }
 
@@ -24,7 +26,9 @@ export function buildJumpCutTimeline(
   options: JumpCutOptions = {}
 ): JumpCutResult {
   const minPauseSec = options.minPauseSec ?? 0.45;
-  const paddingSec = options.paddingSec ?? 0.08;
+  // Asymmetric padding preserves soft Russian consonant endings without sluggish leading gaps
+  const paddingBeforeSec = options.paddingBeforeSec ?? options.paddingSec ?? 0.06;
+  const paddingAfterSec = options.paddingAfterSec ?? options.paddingSec ?? 0.12;
   const enabled = options.enabled !== false;
 
   const cleanWords = (inputWords || [])
@@ -66,8 +70,8 @@ export function buildJumpCutTimeline(
   const rawRanges: Array<{ start: number; end: number; words: typeof cleanWords }> = [];
 
   for (const word of cleanWords) {
-    const paddedStart = Math.max(0, word.startSec - paddingSec);
-    const paddedEnd = Math.min(originalDurationSec || word.endSec + paddingSec, word.endSec + paddingSec);
+    const paddedStart = Math.max(0, word.startSec - paddingBeforeSec);
+    const paddedEnd = Math.min(originalDurationSec || word.endSec + paddingAfterSec, word.endSec + paddingAfterSec);
 
     if (rawRanges.length === 0) {
       rawRanges.push({ start: paddedStart, end: paddedEnd, words: [word] });

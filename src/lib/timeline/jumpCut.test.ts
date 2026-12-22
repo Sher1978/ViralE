@@ -27,4 +27,11 @@ describe('buildJumpCutTimeline', () => {
     expect(res.trimmedDurationSec).toBe(5.0);
     expect(res.removedSec).toBe(0);
   });
+
+  it('uses asymmetric padding by default to keep word endings intact', () => {
+    const words = [{ word: 'Результат', startSec: 1.0, endSec: 1.5 }];
+    const res = buildJumpCutTimeline(words, 4.0);
+    expect(res.keepSegments[0].sourceStartSec).toBeCloseTo(0.94, 2);
+    expect(res.keepSegments[0].sourceEndSec).toBeCloseTo(1.62, 2);
+  });
 });

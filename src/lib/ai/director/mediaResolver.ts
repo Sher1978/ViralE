@@ -51,22 +51,39 @@ async function generateFluxPortraitImage(
   }
 }
 
-async function searchPexelsPortrait(query: string): Promise<{ url: string; mediaType: 'video' | 'image' } | null> {
-  const videos = await pexelsService.searchVideos(query, 5);
-  if (videos.length > 0) {
-    const best = videos[0];
-    const hdFile =
-      best.video_files?.find((f) => f.quality === 'hd' && f.height >= f.width) ||
-      best.video_files?.find((f) => f.quality === 'hd') ||
-      best.video_files?.[0];
-    if (hdFile?.link) {
-      return { url: hdFile.link, mediaType: 'video' };
-    }
-    if (best.image) {
-      return { url: best.image, mediaType: 'image' };
-    }
+async function searchPexelsPortrait(
+  query: string,
+  minDurationSec: number,
+  usedUrls: Set<string>
+): Promise<{ url: string; mediaType: 'video' | 'image' } | null> {
+  let videos = await pexelsService.searchVideos(query, 10, 'portrait');
+  if (!videos.length) {
+    videos = await pexelsService.searchVideos(query, 10);
   }
-  return null;
+  if (videos.length === 0) return null;
+
+  // Prefer vertical clips, sufficient duration, and never reuse an already chosen URL
+  const scored = videos
+    .map((v) => {
+      const hdVertical = v.video_files?.find((f) => f.quality === 'hd' && f.height >= f.width);
+      const hdAny = v.video_files?.find((f) => f.quality === 'hd');
+      const file = hdVertical || hdAny || v.video_files?.[0];
+      const url = file?.link || v.image || '';
+      const mediaType: 'video' | 'image' = file?.link ? 'video' : 'image';
+      let score = 0;
+      if (v.height >= v.width) score += 4;
+      if (hdVertical) score += 3;
+      if ((v.duration || 0) >= Math.max(2, minDurationSec)) score += 2;
+      if (usedUrls.has(url)) score -= 20;
+      return { url, mediaType, score };
+    })
+    .filter((item) => Boolean(item.url))
+    .sort((a, b) => b.score - a.score);
+
+  const pick = scored[0];
+  if (!pick) return null;
+  usedUrls.add(pick.url);
+  return { url: pick.url, mediaType: pick.mediaType };
 }
 
 /**
@@ -83,6 +100,7 @@ export async function resolveBRollRequests(
   }
 ): Promise<BRollClip[]> {
   if (!requests || requests.length === 0) return [];
+  const usedUrls = new Set<string>();
 
   const results = await Promise.allSettled(
     requests.map(async (req): Promise<BRollClip | null> => {
@@ -131,8 +149,13 @@ export async function resolveBRollRequests(
         }
       }
 
-      // 3. Pexels Stock Search (also fallback for Flux if unavailable/disallowed)
-      const pexels = await searchPexelsPortrait(req.queryOrPrompt || 'modern business technology');
+      // 3. Pexels Stock Search (vertical-first, duration-checked, deduplicated)
+      const clipDuration = Math.max(2, (req.endSec || 3) - (req.startSec || 0));
+      const pexels = await searchPexelsPortrait(
+        req.queryOrPrompt || 'modern business technology',
+        clipDuration,
+        usedUrls
+      );
       if (pexels) {
         const resolvedSource: BRollSource = req.source === 'ai_video' && options.allowAiVideo ? 'ai_video' : 'pexels';
         return {
