@@ -6,6 +6,8 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { deductCredits, refundCredits } from '@/lib/credits';
 import { getOperationCost } from '@/lib/pricing';
 import { getCandidateModels, normalizeModelName } from '@/lib/ai/gemini';
+import { getAnthropicClient } from '@/lib/ai/anthropic';
+import { getProviderKeyPool, reportPaidModelFallback, runWithKeyPool } from '@/lib/ai/keyPool';
 import { compactLearnedRules } from '@/lib/skills/skillService';
 import { validateAndFixTimeline } from '@/lib/timeline/qaValidator';
 import type { LearnedRule, LearnedRuleCategory } from '@/lib/types/montageSkill';
@@ -57,14 +59,6 @@ export async function POST(req: NextRequest) {
       (c) => c.startSec + c.durationSec >= windowStart && c.startSec <= windowEnd
     );
 
-    const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-    if (!apiKey) {
-      throw new Error('GEMINI_API_KEY is missing');
-    }
-
-    const ai = new GoogleGenAI({ apiKey });
-    const modelName = normalizeModelName(getCandidateModels('fast')[0]);
-
     const prompt = `Ты — точечный редактор таймлайна ViraliTimeline.
 Пользователь оставил правку на секунде ${timestampSec.toFixed(2)}s: "${userNote}".
 
@@ -83,15 +77,101 @@ cameraTrack: ${JSON.stringify(affectedCuts)}
   "learnedRule": { "rule": "...", "category": "layout" }
 }`;
 
-    const result = await ai.models.generateContent({
-      model: modelName,
-      contents: prompt,
-      config: { responseMimeType: 'application/json', temperature: 0.3 },
-    });
+    let parsed: any = null;
+    const freeErrors: string[] = [];
 
-    const parsed = JSON.parse(
-      (result.text || '{}').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim()
-    );
+    // 1. Free Gemini Pool
+    if (getProviderKeyPool('gemini').length > 0) {
+      try {
+        const { result } = await runWithKeyPool({
+          provider: 'gemini',
+          tier: 'free',
+          operation: 'Патч сцены (Gemini)',
+          userId: user.id,
+          fn: async (apiKey) => {
+            const ai = new GoogleGenAI({ apiKey });
+            const modelName = normalizeModelName(getCandidateModels('fast')[0]);
+            const res = await ai.models.generateContent({
+              model: modelName,
+              contents: prompt,
+              config: { responseMimeType: 'application/json', temperature: 0.3 },
+            });
+            return JSON.parse((res.text || '{}').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim());
+          },
+        });
+        parsed = result;
+      } catch (err: any) {
+        freeErrors.push(`Gemini: ${err?.message || err}`);
+      }
+    }
+
+    // 2. Free Groq Pool
+    if (!parsed && getProviderKeyPool('groq').length > 0) {
+      try {
+        const { result } = await runWithKeyPool({
+          provider: 'groq',
+          tier: 'free',
+          operation: 'Патч сцены (Groq)',
+          userId: user.id,
+          fn: async (apiKey) => {
+            const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                model: 'llama-3.3-70b-versatile',
+                messages: [{ role: 'user', content: prompt }],
+                response_format: { type: 'json_object' },
+                temperature: 0.3,
+              }),
+            });
+            if (!res.ok) {
+              const err: any = new Error(`Groq (${res.status})`);
+              err.status = res.status;
+              throw err;
+            }
+            const json = await res.json();
+            return JSON.parse((json.choices?.[0]?.message?.content || '{}').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim());
+          },
+        });
+        parsed = result;
+      } catch (err: any) {
+        freeErrors.push(`Groq: ${err?.message || err}`);
+      }
+    }
+
+    // 3. Paid Claude Fallback
+    if (!parsed && getProviderKeyPool('anthropic').length > 0) {
+      reportPaidModelFallback({
+        operation: 'Патч сцены (Director Patch)',
+        freeProvider: 'Gemini + Groq',
+        paidProvider: 'Anthropic Claude',
+        paidModel: process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-20250514',
+        reason: freeErrors.join(' | ') || 'Бесплатные ключи не настроены',
+        userId: user.id,
+      });
+
+      const { result } = await runWithKeyPool({
+        provider: 'anthropic',
+        tier: 'paid',
+        operation: 'Патч сцены (Claude fallback)',
+        userId: user.id,
+        fn: async (apiKey) => {
+          const anthropic = getAnthropicClient(apiKey);
+          const msg = await anthropic.messages.create({
+            model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-20250514',
+            max_tokens: 1500,
+            messages: [{ role: 'user', content: prompt }],
+          });
+          const text = msg.content[0]?.type === 'text' ? msg.content[0].text : '{}';
+          return JSON.parse(text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim());
+        },
+      });
+      parsed = result;
+    }
+
+    if (!parsed) {
+      throw new Error(freeErrors.join(' | ') || 'No AI keys available for scene patch');
+    }
 
     const affectedOverlayIds = new Set(affectedOverlays.map((o) => o.id));
     const untouchedOverlays = (timeline.overlayScenes || []).filter((o) => !affectedOverlayIds.has(o.id));

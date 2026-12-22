@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import { getAuthContext } from '@/lib/auth';
 import { getCandidateModels, normalizeModelName } from '@/lib/ai/gemini';
+import { getProviderKeyPool, runWithKeyPool } from '@/lib/ai/keyPool';
 import { getSkillWithAssets } from '@/lib/skills/skillService';
 
 export async function POST(req: NextRequest) {
@@ -50,33 +51,72 @@ export async function POST(req: NextRequest) {
       },
     ];
 
-    const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-    if (!apiKey || !transcriptText) {
+    if (!transcriptText || (getProviderKeyPool('gemini').length === 0 && getProviderKeyPool('groq').length === 0)) {
       return NextResponse.json({ success: true, questions: fallbackQuestions });
     }
 
-    try {
-      const ai = new GoogleGenAI({ apiKey });
-      const modelName = normalizeModelName(getCandidateModels('fast')[0]);
-      const prompt = `Ты — ассистент режиссёра монтажа (правило Don't Guess).
+    const prompt = `Ты — ассистент режиссёра монтажа (правило Don't Guess).
 Скилл: "${skill.name}", режим: ${inputMode}, брендовых ассетов: ${brandAssets.length}.
 Текст ролика: "${transcriptText}"
 
 Сформулируй 2-3 коротких уточняющих вопроса с 2-3 вариантами ответа (первый вариант пометь recommended: true), чтобы монтаж сразу попал в цель.
 Верни СТРОГО JSON: {"questions": [{"id": "...", "question": "...", "options": [{"id": "...", "label": "...", "recommended": true}]}]}`;
 
-      const res = await ai.models.generateContent({
-        model: modelName,
-        contents: prompt,
-        config: { responseMimeType: 'application/json', temperature: 0.4 },
-      });
+    if (getProviderKeyPool('gemini').length > 0) {
+      try {
+        const { result: parsed } = await runWithKeyPool({
+          provider: 'gemini',
+          tier: 'free',
+          operation: 'Уточняющие вопросы (Gemini)',
+          userId: user.id,
+          fn: async (apiKey) => {
+            const ai = new GoogleGenAI({ apiKey });
+            const modelName = normalizeModelName(getCandidateModels('fast')[0]);
+            const res = await ai.models.generateContent({
+              model: modelName,
+              contents: prompt,
+              config: { responseMimeType: 'application/json', temperature: 0.4 },
+            });
+            return JSON.parse((res.text || '{}').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim());
+          },
+        });
+        if (Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+          return NextResponse.json({ success: true, questions: parsed.questions.slice(0, 3) });
+        }
+      } catch { /* try Groq next */ }
+    }
 
-      const parsed = JSON.parse((res.text || '{}').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim());
-      if (Array.isArray(parsed.questions) && parsed.questions.length > 0) {
-        return NextResponse.json({ success: true, questions: parsed.questions.slice(0, 3) });
-      }
-    } catch {
-      // Fallback gracefully
+    if (getProviderKeyPool('groq').length > 0) {
+      try {
+        const { result: parsed } = await runWithKeyPool({
+          provider: 'groq',
+          tier: 'free',
+          operation: 'Уточняющие вопросы (Groq)',
+          userId: user.id,
+          fn: async (apiKey) => {
+            const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                model: 'llama-3.3-70b-versatile',
+                messages: [{ role: 'user', content: prompt }],
+                response_format: { type: 'json_object' },
+                temperature: 0.4,
+              }),
+            });
+            if (!res.ok) {
+              const err: any = new Error(`Groq (${res.status})`);
+              err.status = res.status;
+              throw err;
+            }
+            const json = await res.json();
+            return JSON.parse((json.choices?.[0]?.message?.content || '{}').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim());
+          },
+        });
+        if (Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+          return NextResponse.json({ success: true, questions: parsed.questions.slice(0, 3) });
+        }
+      } catch { /* fallback gracefully */ }
     }
 
     return NextResponse.json({ success: true, questions: fallbackQuestions });

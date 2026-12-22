@@ -1,6 +1,7 @@
 import { fal } from '@fal-ai/client';
 import { pexelsService } from '@/lib/services/pexelsService';
 import { storageService } from '@/lib/services/storageService';
+import { getProviderKeyPool, reportPaidModelFallback, runWithKeyPool } from '@/lib/ai/keyPool';
 import type { SkillBrandAsset, SkillDesignTokens } from '@/lib/types/montageSkill';
 import type { BRollClip, BRollKenBurns, BRollLayout, BRollSource, TransitionType } from '@/lib/types/viraliTimeline';
 
@@ -16,16 +17,77 @@ export interface RawBRollRequest {
   transitionIn?: TransitionType;
 }
 
+async function generateCloudflareFluxImage(styledPrompt: string): Promise<string | null> {
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+  if (!accountId || getProviderKeyPool('cloudflare').length === 0) return null;
+
+  try {
+    const { result } = await runWithKeyPool({
+      provider: 'cloudflare',
+      tier: 'free',
+      operation: 'Генерация B-Roll (Cloudflare Flux)',
+      fn: async (token) => {
+        const res = await fetch(
+          `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/black-forest-labs/flux-1-schnell`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ prompt: styledPrompt, num_steps: 4 }),
+          }
+        );
+        if (!res.ok) {
+          const err: any = new Error(`Cloudflare AI (${res.status})`);
+          err.status = res.status;
+          throw err;
+        }
+        const data = await res.json();
+        const b64 = data?.result?.image;
+        if (!b64) throw new Error('Cloudflare returned empty image');
+        const buf = Buffer.from(b64, 'base64');
+        const blob = new Blob([buf], { type: 'image/png' });
+        const stored = await storageService.uploadFileDirect(blob, `broll/cf_flux_${Date.now()}.png`, 'media');
+        if (!stored) throw new Error('Failed to store Cloudflare Flux image');
+        return stored;
+      },
+    });
+    return result;
+  } catch (err: any) {
+    console.warn('[MediaResolver] Cloudflare Flux free tier failed:', err?.message || err);
+    return null;
+  }
+}
+
 async function generateFluxPortraitImage(
   prompt: string,
   designTokens?: SkillDesignTokens
 ): Promise<string | null> {
-  const falKey = process.env.FAL_KEY;
-  if (!falKey) return null;
-
   const accent = designTokens?.palette?.accentPrimary || '#38BDF8';
   const mood = designTokens?.themeMode === 'light' ? 'clean bright Apple minimal' : 'cinematic dark moody studio lighting';
   const styledPrompt = `${prompt}, vertical 9:16 composition, ${mood}, subtle accent color ${accent}, ultra sharp photography, no text, no watermark`;
+
+  // 1. Try FREE Cloudflare Workers AI Flux first (if configured)
+  const cfAttempted = Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && getProviderKeyPool('cloudflare').length > 0);
+  if (cfAttempted) {
+    const cfUrl = await generateCloudflareFluxImage(styledPrompt);
+    if (cfUrl) return cfUrl;
+  }
+
+  // 2. Paid Fal.ai Flux fallback
+  const falKey = process.env.FAL_KEY;
+  if (!falKey) return null;
+
+  if (cfAttempted) {
+    reportPaidModelFallback({
+      operation: 'Генерация AI B-Roll картинки',
+      freeProvider: 'Cloudflare Flux',
+      paidProvider: 'Fal.ai',
+      paidModel: 'fal-ai/flux/schnell',
+      reason: 'Бесплатный пул Cloudflare исчерпан или недоступен',
+    });
+  }
 
   try {
     const result: any = await fal.subscribe('fal-ai/flux/schnell', {

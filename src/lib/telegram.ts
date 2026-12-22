@@ -859,3 +859,85 @@ export async function notifyAdminUserAction(details: {
     return false;
   }
 }
+
+const recentAiFallbackAlerts = new Map<string, number>();
+
+export interface AiFallbackAlertDetails {
+  eventType: 'key_limit' | 'paid_fallback';
+  operation: string;
+  freeProvider: string;
+  paidProvider?: string;
+  paidModel?: string;
+  keyHint?: string;
+  poolStatus?: string;
+  reason?: string;
+  userId?: string;
+}
+
+/**
+ * Notifies the superadmin in Telegram when a free AI key hits its limit/quota
+ * or when the pipeline automatically switches to a paid fallback model.
+ * Deduplicated per signature within 5 minutes to avoid alert storms.
+ */
+export async function notifyAdminAiFallback(details: AiFallbackAlertDetails): Promise<boolean> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const adminChatId = process.env.TELEGRAM_ADMIN_CHAT_ID || '260669598';
+  if (!token || !adminChatId) return false;
+
+  const now = Date.now();
+  const dedupeMs = 5 * 60 * 1000;
+  const signature = `${details.eventType}:${details.operation}:${details.freeProvider}:${details.paidProvider || ''}:${details.keyHint || ''}`;
+  const lastSent = recentAiFallbackAlerts.get(signature);
+  if (lastSent && now - lastSent < dedupeMs) {
+    return false;
+  }
+  recentAiFallbackAlerts.set(signature, now);
+
+  if (recentAiFallbackAlerts.size > 120) {
+    for (const [k, ts] of recentAiFallbackAlerts.entries()) {
+      if (now - ts > dedupeMs) recentAiFallbackAlerts.delete(k);
+    }
+  }
+
+  const header =
+    details.eventType === 'paid_fallback'
+      ? `💸 <b>ПОДКЛЮЧЕНА ПЛАТНАЯ AI-МОДЕЛЬ (ФОЛБЕК)</b>`
+      : `⚠️ <b>ДОСТИГНУТ ЛИМИТ БЕСПЛАТНОГО AI-КЛЮЧА</b>`;
+
+  const lines = [
+    header,
+    `━━━━━━━━━━━━━━━━━━━━━━`,
+    `⚙️ <b>Узел:</b> <code>${escapeHtml(details.operation)}</code>`,
+    `🆓 <b>Бесплатный провайдер:</b> <code>${escapeHtml(details.freeProvider)}</code>`,
+    ...(details.keyHint ? [`🔑 <b>Ключ:</b> <code>${escapeHtml(details.keyHint)}</code>`] : []),
+    ...(details.poolStatus ? [`📊 <b>Статус пула:</b> <code>${escapeHtml(details.poolStatus)}</code>`] : []),
+    ...(details.paidProvider
+      ? [
+          `💳 <b>Платный фолбек:</b> <b>${escapeHtml(details.paidProvider)}</b>${
+            details.paidModel ? ` (<code>${escapeHtml(details.paidModel)}</code>)` : ''
+          }`,
+        ]
+      : []),
+    ...(details.reason ? [`📛 <b>Причина:</b> <code>${escapeHtml(details.reason.slice(0, 320))}</code>`] : []),
+    ...(details.userId ? [`👤 <b>User ID:</b> <code>${escapeHtml(details.userId)}</code>`] : []),
+    `⏰ <b>Время:</b> <code>${formatMskDate(new Date().toISOString())}</code>`,
+    `━━━━━━━━━━━━━━━━━━━━━━`,
+  ];
+
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: adminChatId,
+        text: lines.join('\n'),
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
+      }),
+    });
+    return res.ok;
+  } catch (err) {
+    console.error('[Telegram AI Fallback Alert] Failed to send notification:', err);
+    return false;
+  }
+}

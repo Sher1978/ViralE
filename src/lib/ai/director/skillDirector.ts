@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { GoogleGenAI } from '@google/genai';
 import { getAnthropicClient } from '@/lib/ai/anthropic';
 import { getCandidateModels, normalizeModelName } from '@/lib/ai/gemini';
+import { getProviderKeyPool, reportPaidModelFallback, runWithKeyPool } from '@/lib/ai/keyPool';
 import { validateAndFixTimeline } from '@/lib/timeline/qaValidator';
 import { resolveBRollRequests, type RawBRollRequest } from './mediaResolver';
 import type { SkillBrandAsset, UserMontageSkill } from '@/lib/types/montageSkill';
@@ -201,14 +202,168 @@ export async function runSkillDrivenDirector(params: RunSkillDirectorParams): Pr
   const overlayScenes: MotionOverlayScene[] = [];
   const sfxEvents: SfxEvent[] = [];
 
-  const anthropicKey = process.env.ANTHROPIC_API_KEY;
-  const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
   let usedProvider = 'procedural';
+  const freeErrors: string[] = [];
 
-  // 1. Primary: Claude Tool Calling with modern model fallback & Prompt Caching
-  if (anthropicKey) {
+  const buildJsonPrompt = () => `${systemPrompt}
+
+ТРАНСКРИПТ ПО СЛОВАМ:
+${wordsTranscript.slice(0, 10000)}
+
+Верни СТРОГО JSON (без markdown) с планом монтажа (никогда не выдумывай цифры для chart/stat_callout, если их нет в речи):
+{
+  "cameraTrack": [{"startSec": 0, "durationSec": 3.0, "action": "punch_zoom", "targetScale": 1.07}],
+  "bRollRequests": [{"startSec": 0, "endSec": 3.5, "source": "pexels_search", "queryOrPrompt": "entrepreneur working laptop", "layout": "full_screen", "kenBurns": "zoom_in", "transitionIn": "fade"}],
+  "overlayScenes": [{"startSec": 1.8, "endSec": 5.0, "type": "kinetic_quote", "layoutMode": "floating_hud", "props": {"quoteText": "Короткий инсайт из речи", "highlightKeywords": ["инсайт"]}}],
+  "sfxEvents": [{"timeSec": 1.8, "type": "whoosh", "volume": 0.6}]
+}`;
+
+  const hydrateParsedJson = (parsed: any, prefix: string) => {
+    (parsed.cameraTrack || []).forEach((c: any, i: number) =>
+      cameraTrack.push({
+        id: `${prefix}_cam_${i}`,
+        startSec: Number(c.startSec) || 0,
+        durationSec: Number(c.durationSec) || 3,
+        action: c.action || 'micro_zoom',
+        targetScale: Number(c.targetScale) || 1.04,
+      })
+    );
+    (parsed.bRollRequests || []).forEach((b: any, i: number) =>
+      rawBRollRequests.push({
+        id: `${prefix}_br_${i}`,
+        startSec: Number(b.startSec) || 0,
+        endSec: Number(b.endSec) || 3,
+        source: b.source || 'pexels_search',
+        queryOrPrompt: String(b.queryOrPrompt || 'abstract modern motion'),
+        assetId: b.assetId,
+        layout: b.layout || 'full_screen',
+        kenBurns: b.kenBurns || 'zoom_in',
+        transitionIn: b.transitionIn || 'fade',
+      })
+    );
+    (parsed.overlayScenes || []).forEach((o: any, i: number) =>
+      overlayScenes.push({
+        id: `${prefix}_ov_${i}`,
+        startSec: Number(o.startSec) || 0,
+        endSec: Number(o.endSec) || 4,
+        type: o.type || 'kinetic_quote',
+        layoutMode: o.layoutMode || 'floating_hud',
+        chartVariant: o.chartVariant || 'vertical_bars',
+        visualSeed: (i * 29) % 100,
+        props: o.props || {},
+      })
+    );
+    (parsed.sfxEvents || []).forEach((s: any, i: number) =>
+      sfxEvents.push({
+        id: `${prefix}_sfx_${i}`,
+        timeSec: Number(s.timeSec) || 0,
+        type: s.type || 'whoosh',
+        volume: Number(s.volume) || 0.6,
+      })
+    );
+  };
+
+  // 1. FREE PRIMARY: Gemini Free Pool (Structured JSON)
+  if (getProviderKeyPool('gemini').length > 0) {
     try {
-      const anthropic = getAnthropicClient(anthropicKey);
+      const jsonPrompt = buildJsonPrompt();
+      const { result: parsed } = await runWithKeyPool({
+        provider: 'gemini',
+        tier: 'free',
+        operation: 'Режиссура монтажа (Gemini)',
+        fn: async (apiKey) => {
+          const ai = new GoogleGenAI({ apiKey });
+          const modelCandidates = getCandidateModels('fast');
+          let lastErr: any = null;
+          for (const rawModel of modelCandidates) {
+            const modelName = normalizeModelName(rawModel);
+            try {
+              const res = await ai.models.generateContent({
+                model: modelName,
+                contents: jsonPrompt,
+                config: { responseMimeType: 'application/json', temperature: 0.35 },
+              });
+              const data = JSON.parse(
+                (res.text || '{}').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim()
+              );
+              if (data && (data.cameraTrack?.length || data.bRollRequests?.length || data.overlayScenes?.length)) {
+                return data;
+              }
+            } catch (e: any) {
+              lastErr = e;
+            }
+          }
+          throw lastErr || new Error('Gemini director produced empty timeline');
+        },
+      });
+      hydrateParsedJson(parsed, 'gem');
+      if (cameraTrack.length > 0 || rawBRollRequests.length > 0 || overlayScenes.length > 0) {
+        usedProvider = 'gemini';
+      }
+    } catch (err: any) {
+      freeErrors.push(`Gemini: ${err?.message || err}`);
+      console.warn('[SkillDirector] Gemini free pool failed, trying Groq:', err?.message || err);
+    }
+  }
+
+  // 2. FREE SECONDARY: Groq Llama 3.3 70B Free Pool
+  if (usedProvider === 'procedural' && getProviderKeyPool('groq').length > 0) {
+    try {
+      const jsonPrompt = buildJsonPrompt();
+      const { result: parsed } = await runWithKeyPool({
+        provider: 'groq',
+        tier: 'free',
+        operation: 'Режиссура монтажа (Groq)',
+        fn: async (apiKey) => {
+          const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              model: 'llama-3.3-70b-versatile',
+              messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: jsonPrompt },
+              ],
+              response_format: { type: 'json_object' },
+              temperature: 0.35,
+            }),
+          });
+          if (!res.ok) {
+            const txt = await res.text().catch(() => res.statusText);
+            const err: any = new Error(`Groq (${res.status}): ${txt.slice(0, 220)}`);
+            err.status = res.status;
+            throw err;
+          }
+          const json = await res.json();
+          const content = json.choices?.[0]?.message?.content || '{}';
+          return JSON.parse(content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim());
+        },
+      });
+      hydrateParsedJson(parsed, 'groq');
+      if (cameraTrack.length > 0 || rawBRollRequests.length > 0 || overlayScenes.length > 0) {
+        usedProvider = 'groq';
+      }
+    } catch (err: any) {
+      freeErrors.push(`Groq: ${err?.message || err}`);
+      console.warn('[SkillDirector] Groq free pool failed, trying Claude paid fallback:', err?.message || err);
+    }
+  }
+
+  // 3. PAID FALLBACK: Claude Tool Calling (only when free pools exhausted/failed)
+  if (usedProvider === 'procedural' && getProviderKeyPool('anthropic').length > 0) {
+    const reason = freeErrors.join(' | ') || 'Бесплатные ключи не настроены';
+    reportPaidModelFallback({
+      operation: 'Режиссура монтажа (SkillDirector)',
+      freeProvider: 'Gemini + Groq',
+      paidProvider: 'Anthropic Claude',
+      paidModel: process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-20250514',
+      reason,
+    });
+
+    try {
       const tools = params.allowCustomHtmlL2 ? [...DIRECTOR_TOOLS, CUSTOM_HTML_TOOL] : DIRECTOR_TOOLS;
       const modelCandidates = Array.from(
         new Set(
@@ -222,36 +377,40 @@ export async function runSkillDrivenDirector(params: RunSkillDirectorParams): Pr
         )
       );
 
-      let response: Anthropic.Message | null = null;
-      let lastModelErr: any = null;
-      for (const modelName of modelCandidates) {
-        try {
-          response = await anthropic.messages.create({
-            model: modelName,
-            max_tokens: 4096,
-            system: [{ type: 'text', text: systemPrompt, cache_control: { type: 'ephemeral' } }],
-            messages: [
-              {
-                role: 'user',
-                content: `Собери полный монтажный таймлайн вызовами инструментов для следующего пословного транскрипта:\n\n${wordsTranscript.slice(0, 12000)}`,
-              },
-            ],
-            tools,
-            tool_choice: { type: 'auto' },
-          });
-          console.log(`[SkillDirector] Directed via Anthropic model: ${modelName}`);
-          break;
-        } catch (modelErr: any) {
-          lastModelErr = modelErr;
-          if (modelErr?.status === 401 || String(modelErr?.message || '').includes('API key')) {
-            throw modelErr;
+      const { result: response } = await runWithKeyPool({
+        provider: 'anthropic',
+        tier: 'paid',
+        operation: 'Режиссура монтажа (Claude fallback)',
+        fn: async (anthropicKey) => {
+          const anthropic = getAnthropicClient(anthropicKey);
+          let lastModelErr: any = null;
+          for (const modelName of modelCandidates) {
+            try {
+              const msg = await anthropic.messages.create({
+                model: modelName,
+                max_tokens: 4096,
+                system: [{ type: 'text', text: systemPrompt, cache_control: { type: 'ephemeral' } }],
+                messages: [
+                  {
+                    role: 'user',
+                    content: `Собери полный монтажный таймлайн вызовами инструментов для следующего пословного транскрипта:\n\n${wordsTranscript.slice(0, 12000)}`,
+                  },
+                ],
+                tools,
+                tool_choice: { type: 'auto' },
+              });
+              console.log(`[SkillDirector] Directed via Anthropic fallback model: ${modelName}`);
+              return msg;
+            } catch (modelErr: any) {
+              lastModelErr = modelErr;
+              if (modelErr?.status === 401 || String(modelErr?.message || '').includes('API key')) {
+                throw modelErr;
+              }
+            }
           }
-          console.warn(`[SkillDirector] Model ${modelName} failed, trying next:`, modelErr?.message || modelErr);
-        }
-      }
-      if (!response) {
-        throw lastModelErr || new Error('All Anthropic candidate models failed');
-      }
+          throw lastModelErr || new Error('All Anthropic candidate models failed');
+        },
+      });
 
       let idx = 0;
       for (const block of response.content) {
@@ -265,7 +424,7 @@ export async function runSkillDrivenDirector(params: RunSkillDirectorParams): Pr
             startSec: Number(args.startSec) || 0,
             durationSec: Number(args.durationSec) || 2.5,
             action: args.action || 'micro_zoom',
-            targetScale: Number(args.targetScale) || (args.action === 'punch_zoom' ? 1.12 : 1.03),
+            targetScale: Number(args.targetScale) || (args.action === 'punch_zoom' ? 1.08 : 1.04),
           });
         } else if (block.name === 'add_broll_clip') {
           rawBRollRequests.push({
@@ -333,80 +492,7 @@ export async function runSkillDrivenDirector(params: RunSkillDirectorParams): Pr
         usedProvider = 'anthropic';
       }
     } catch (err) {
-      console.warn('[SkillDirector] Claude Tool Calling failed, falling back to Gemini:', err);
-    }
-  }
-
-  // 2. Fallback: Gemini Structured JSON
-  if (usedProvider === 'procedural' && geminiKey) {
-    try {
-      const ai = new GoogleGenAI({ apiKey: geminiKey });
-      const modelName = normalizeModelName(getCandidateModels('fast')[0]);
-      const jsonPrompt = `${systemPrompt}
-
-ТРАНСКРИПТ ПО СЛОВАМ:
-${wordsTranscript.slice(0, 10000)}
-
-Верни СТРОГО JSON (без markdown) с планом монтажа:
-{
-  "cameraTrack": [{"startSec": 0, "durationSec": 3.0, "action": "punch_zoom", "targetScale": 1.12}],
-  "bRollRequests": [{"startSec": 0, "endSec": 3.5, "source": "pexels_search", "queryOrPrompt": "entrepreneur working laptop", "layout": "full_screen", "kenBurns": "zoom_in", "transitionIn": "fade"}],
-  "overlayScenes": [{"startSec": 2.0, "endSec": 5.5, "type": "stat_callout", "layoutMode": "floating_hud", "props": {"statValue": "+250%", "statLabel": "Рост охватов"}}],
-  "sfxEvents": [{"timeSec": 2.0, "type": "whoosh", "volume": 0.6}]
-}`;
-
-      const res = await ai.models.generateContent({
-        model: modelName,
-        contents: jsonPrompt,
-        config: { responseMimeType: 'application/json', temperature: 0.35 },
-      });
-
-      const parsed = JSON.parse((res.text || '{}').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim());
-      (parsed.cameraTrack || []).forEach((c: any, i: number) =>
-        cameraTrack.push({
-          id: `gem_cam_${i}`,
-          startSec: Number(c.startSec) || 0,
-          durationSec: Number(c.durationSec) || 3,
-          action: c.action || 'micro_zoom',
-          targetScale: Number(c.targetScale) || 1.03,
-        })
-      );
-      (parsed.bRollRequests || []).forEach((b: any, i: number) =>
-        rawBRollRequests.push({
-          id: `gem_br_${i}`,
-          startSec: Number(b.startSec) || 0,
-          endSec: Number(b.endSec) || 3,
-          source: b.source || 'pexels_search',
-          queryOrPrompt: String(b.queryOrPrompt || 'abstract modern motion'),
-          assetId: b.assetId,
-          layout: b.layout || 'full_screen',
-          kenBurns: b.kenBurns || 'zoom_in',
-          transitionIn: b.transitionIn || 'fade',
-        })
-      );
-      (parsed.overlayScenes || []).forEach((o: any, i: number) =>
-        overlayScenes.push({
-          id: `gem_ov_${i}`,
-          startSec: Number(o.startSec) || 0,
-          endSec: Number(o.endSec) || 4,
-          type: o.type || 'kinetic_quote',
-          layoutMode: o.layoutMode || 'floating_hud',
-          chartVariant: o.chartVariant || 'vertical_bars',
-          visualSeed: (i * 29) % 100,
-          props: o.props || {},
-        })
-      );
-      (parsed.sfxEvents || []).forEach((s: any, i: number) =>
-        sfxEvents.push({
-          id: `gem_sfx_${i}`,
-          timeSec: Number(s.timeSec) || 0,
-          type: s.type || 'whoosh',
-          volume: Number(s.volume) || 0.6,
-        })
-      );
-      usedProvider = 'gemini';
-    } catch (err) {
-      console.warn('[SkillDirector] Gemini fallback failed, using procedural timeline:', err);
+      console.warn('[SkillDirector] Paid Claude fallback failed, using procedural timeline:', err);
     }
   }
 

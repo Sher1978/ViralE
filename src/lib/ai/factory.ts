@@ -1,6 +1,7 @@
 import * as gemini from "./gemini";
 import * as anthropic from "./anthropic";
 import * as groq from "./groq";
+import { getProviderKeyPool, reportPaidModelFallback, runWithKeyPool } from "./keyPool";
 import fs from 'fs';
 import path from 'path';
 
@@ -59,23 +60,35 @@ async function generateTrizMatrix(
       Be detailed, strategic, and professional.
     `;
  
-    // 1. Try Gemini first (if key is set)
-    if (geminiApiKey && geminiApiKey.trim() !== '') {
+    // 1. Try Gemini Free Pool first
+    if (geminiApiKey || getProviderKeyPool('gemini').length > 0) {
       try {
-        console.log('[TRIZ] Running automated Step 1 using Gemini...');
-        const responseText = await gemini.generateText(trizPrompt, geminiApiKey);
+        console.log('[TRIZ] Running automated Step 1 using Gemini free pool...');
+        const { result: responseText } = await runWithKeyPool({
+          provider: 'gemini',
+          tier: 'free',
+          operation: 'TRIZ матрица (Gemini)',
+          overrideKey: geminiApiKey,
+          fn: (k) => gemini.generateText(trizPrompt, k),
+        });
         console.log(`[TRIZ] Gemini completed successfully in ${(performance.now() - tStart).toFixed(0)} ms!`);
         return responseText;
       } catch (geminiErr: any) {
-        console.warn('[TRIZ] Gemini failed, attempting fallback...', geminiErr.message);
+        console.warn('[TRIZ] Gemini failed, attempting Groq fallback...', geminiErr.message);
       }
     }
 
-    // 2. Fallback to Groq
-    if (groqApiKey || process.env.GROQ_API_KEY) {
+    // 2. Fallback to Groq Free Pool
+    if (groqApiKey || getProviderKeyPool('groq').length > 0) {
       try {
-        console.log('[TRIZ] Running automated Step 1 using Groq fallback...');
-        const responseText = await groq.generateTrizText(trizPrompt, groqApiKey);
+        console.log('[TRIZ] Running automated Step 1 using Groq free pool...');
+        const { result: responseText } = await runWithKeyPool({
+          provider: 'groq',
+          tier: 'free',
+          operation: 'TRIZ матрица (Groq)',
+          overrideKey: groqApiKey,
+          fn: (k) => groq.generateTrizText(trizPrompt, k),
+        });
         console.log(`[TRIZ] Groq fallback completed successfully in ${(performance.now() - tStart).toFixed(0)} ms!`);
         return responseText;
       } catch (groqErr: any) {
@@ -83,10 +96,17 @@ async function generateTrizMatrix(
       }
     }
 
-    // 3. Fallback to Claude (Anthropic)
-    if (anthropicApiKey || process.env.ANTHROPIC_API_KEY) {
+    // 3. Paid Fallback to Claude (Anthropic)
+    if (anthropicApiKey || getProviderKeyPool('anthropic').length > 0) {
       try {
-        console.log('[TRIZ] Running automated Step 1 using Claude fallback...');
+        reportPaidModelFallback({
+          operation: 'TRIZ анализ',
+          freeProvider: 'Gemini + Groq',
+          paidProvider: 'Anthropic Claude',
+          paidModel: process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-20250514',
+          reason: 'Бесплатный пул Gemini/Groq исчерпан или недоступен',
+        });
+        console.log('[TRIZ] Running automated Step 1 using Claude paid fallback...');
         const responseText = await anthropic.generateTrizText(trizPrompt, anthropicApiKey);
         console.log(`[TRIZ] Claude fallback completed successfully in ${(performance.now() - tStart).toFixed(0)} ms!`);
         return responseText;
@@ -103,70 +123,102 @@ async function generateTrizMatrix(
   }
 }
  
+async function runFreeFirstWithPaidFallback<T>(params: {
+  operation: string;
+  engine: AIEngine;
+  groqFn: (apiKey: string) => Promise<T>;
+  geminiFn: (apiKey: string) => Promise<T>;
+  anthropicFn: (apiKey?: string) => Promise<T>;
+  groqKey?: string;
+  geminiKey?: string;
+  anthropicKey?: string;
+}): Promise<T> {
+  const { operation, engine, groqFn, geminiFn, anthropicFn, groqKey, geminiKey, anthropicKey } = params;
+
+  // Respect explicit user BYOK / explicit Claude selection first, falling back to free pools on failure
+  if (engine === 'claude' || engine === 'claude-byok') {
+    try {
+      return await anthropicFn(anthropicKey);
+    } catch (err: any) {
+      console.warn(`[Factory] Claude ${operation} failed, falling back to free pool:`, err?.message || err);
+      if (groqKey || getProviderKeyPool('groq').length > 0) {
+        try {
+          const { result } = await runWithKeyPool({ provider: 'groq', tier: 'free', operation, overrideKey: groqKey, fn: groqFn });
+          return result;
+        } catch { /* try Gemini next */ }
+      }
+      const { result } = await runWithKeyPool({ provider: 'gemini', tier: 'free', operation, overrideKey: geminiKey, fn: geminiFn });
+      return result;
+    }
+  }
+
+  const freeErrors: string[] = [];
+  const firstFree = engine === 'gemini' ? 'gemini' : 'groq';
+  const secondFree = firstFree === 'gemini' ? 'groq' : 'gemini';
+
+  for (const provider of [firstFree, secondFree] as const) {
+    const override = provider === 'groq' ? groqKey : geminiKey;
+    if (!override && getProviderKeyPool(provider).length === 0) continue;
+    try {
+      const { result } = await runWithKeyPool({
+        provider,
+        tier: 'free',
+        operation: `${operation} (${provider})`,
+        overrideKey: override,
+        fn: provider === 'groq' ? groqFn : geminiFn,
+      });
+      return result;
+    } catch (err: any) {
+      freeErrors.push(`${provider}: ${err?.message || err}`);
+    }
+  }
+
+  // Paid Claude fallback when both free pools fail/hit limits
+  if (anthropicKey || getProviderKeyPool('anthropic').length > 0) {
+    reportPaidModelFallback({
+      operation,
+      freeProvider: 'Groq + Gemini',
+      paidProvider: 'Anthropic Claude',
+      paidModel: process.env.ANTHROPIC_MODEL || 'claude-3-5-sonnet-20241022',
+      reason: freeErrors.join(' | ') || 'Бесплатный пул исчерпан',
+    });
+    return await anthropicFn(anthropicKey);
+  }
+
+  throw new Error(freeErrors.join(' | ') || `All AI engines failed for ${operation}`);
+}
+function resolveSystemPromptBase(provided?: string): string | undefined {
+  if (provided) return provided;
+  try {
+    const promptPath = path.join(process.cwd(), 'Bible_SOT', 'AI_prompts', 'General_script.md');
+    if (fs.existsSync(promptPath)) {
+      return fs.readFileSync(promptPath, 'utf-8');
+    }
+  } catch (err) {
+    console.warn('[Factory] Failed to read General_script.md', err);
+  }
+  return undefined;
+}
+
 export async function generateScript(
-  coreIdea: string, 
-  digitalShadow: string, 
+  coreIdea: string,
+  digitalShadow: string,
   options: GenerationOptions = {}
 ) {
   const { engine = 'groq', locale = 'en', anthropicApiKey, geminiApiKey, groqApiKey, brandDna, hook, role } = options;
-  
-  let systemPromptBase = options.systemPromptBase;
-  if (!systemPromptBase) {
-    try {
-      const promptPath = path.join(process.cwd(), 'Bible_SOT', 'AI_prompts', 'General_script.md');
-      if (fs.existsSync(promptPath)) {
-        systemPromptBase = fs.readFileSync(promptPath, 'utf-8');
-      }
-    } catch (err) {
-      console.warn('[Factory] Failed to read General_script.md', err);
-    }
-  }
- 
-  // TRIZ step is now handled interactively in the frontend via /api/script/triz
+  const systemPromptBase = resolveSystemPromptBase(options.systemPromptBase);
   const trizMatrix = '';
-  // 2. Execute Step 2: Feed into the scriptwriter
-  switch (engine) {
-    case 'claude':
-    case 'claude-byok':
-      try {
-        return await anthropic.generateScript(coreIdea, digitalShadow, locale, anthropicApiKey, brandDna, trizMatrix, systemPromptBase);
-      } catch (err: any) {
-        console.warn('[Factory] Claude generation failed, attempting automatic fallback...', err.message);
-        if (groqApiKey || process.env.GROQ_API_KEY) {
-          try {
-            return await groq.generateScript(coreIdea, digitalShadow, locale, groqApiKey, brandDna, trizMatrix, systemPromptBase);
-          } catch (groqErr) {}
-        }
-        return await gemini.generateScript(coreIdea, digitalShadow, locale, geminiApiKey, brandDna, hook, role, trizMatrix, systemPromptBase);
-      }
-    case 'groq':
-      try {
-        return await groq.generateScript(coreIdea, digitalShadow, locale, groqApiKey, brandDna, trizMatrix, systemPromptBase);
-      } catch (err: any) {
-        console.warn('[Factory] Groq generation failed, attempting fallback to Gemini...', err.message);
-        return await gemini.generateScript(coreIdea, digitalShadow, locale, geminiApiKey, brandDna, hook, role, trizMatrix, systemPromptBase);
-      }
-    case 'gemini':
-    default:
-      try {
-        return await gemini.generateScript(coreIdea, digitalShadow, locale, geminiApiKey, brandDna, hook, role, trizMatrix, systemPromptBase);
-      } catch (err: any) {
-        console.warn('[Factory] Gemini generation failed, attempting automatic fallback...', err?.message || err);
-        if (groqApiKey || process.env.GROQ_API_KEY) {
-          try {
-            return await groq.generateScript(coreIdea, digitalShadow, locale, groqApiKey, brandDna, trizMatrix, systemPromptBase);
-          } catch (groqErr: any) {
-            console.warn('[Factory] Groq fallback failed, attempting Claude fallback...', groqErr?.message || groqErr);
-          }
-        }
-        if (anthropicApiKey || process.env.ANTHROPIC_API_KEY) {
-          try {
-            return await anthropic.generateScript(coreIdea, digitalShadow, locale, anthropicApiKey, brandDna, trizMatrix, systemPromptBase);
-          } catch (anthropicErr) {}
-        }
-        throw err;
-      }
-  }
+
+  return runFreeFirstWithPaidFallback({
+    operation: 'Генерация сценария',
+    engine,
+    groqKey: groqApiKey,
+    geminiKey: geminiApiKey,
+    anthropicKey: anthropicApiKey,
+    groqFn: (k) => groq.generateScript(coreIdea, digitalShadow, locale, k, brandDna, trizMatrix, systemPromptBase),
+    geminiFn: (k) => gemini.generateScript(coreIdea, digitalShadow, locale, k, brandDna, hook, role, trizMatrix, systemPromptBase),
+    anthropicFn: (k) => anthropic.generateScript(coreIdea, digitalShadow, locale, k, brandDna, trizMatrix, systemPromptBase),
+  });
 }
 
 export async function refineScript(
@@ -176,64 +228,25 @@ export async function refineScript(
   options: GenerationOptions = {}
 ) {
   const { engine = 'groq', locale = 'en', anthropicApiKey, geminiApiKey, groqApiKey, brandDna } = options;
+  const systemPromptBase = resolveSystemPromptBase(options.systemPromptBase);
 
-  let systemPromptBase = options.systemPromptBase;
-  if (!systemPromptBase) {
-    try {
-      const promptPath = path.join(process.cwd(), 'Bible_SOT', 'AI_prompts', 'General_script.md');
-      if (fs.existsSync(promptPath)) {
-        systemPromptBase = fs.readFileSync(promptPath, 'utf-8');
-      }
-    } catch (err) {
-      console.warn('[Factory] Failed to read General_script.md', err);
+  try {
+    return await runFreeFirstWithPaidFallback({
+      operation: 'Редактура сценария',
+      engine,
+      groqKey: groqApiKey,
+      geminiKey: geminiApiKey,
+      anthropicKey: anthropicApiKey,
+      groqFn: (k) => groq.refineScript(currentScript, instruction, digitalShadow, locale, k, brandDna, systemPromptBase),
+      geminiFn: (k) => gemini.refineScript(currentScript, instruction, digitalShadow, locale, k, brandDna, systemPromptBase),
+      anthropicFn: (k) => anthropic.refineScript(currentScript, instruction, digitalShadow, locale, k, brandDna, systemPromptBase),
+    });
+  } catch (err) {
+    if (currentScript && typeof currentScript === 'object') {
+      console.warn('[Factory] All AI engines failed for refineScript, returning currentScript as non-blocking fallback');
+      return JSON.parse(JSON.stringify(currentScript));
     }
-  }
-
-  switch (engine) {
-    case 'claude':
-    case 'claude-byok':
-      try {
-        return await anthropic.refineScript(currentScript, instruction, digitalShadow, locale, anthropicApiKey, brandDna, systemPromptBase);
-      } catch (err: any) {
-        console.warn('[Factory] Claude refineScript failed, falling back...', err.message);
-        if (groqApiKey || process.env.GROQ_API_KEY) {
-          try {
-            return await groq.refineScript(currentScript, instruction, digitalShadow, locale, groqApiKey, brandDna, systemPromptBase);
-          } catch (groqErr) {}
-        }
-        return await gemini.refineScript(currentScript, instruction, digitalShadow, locale, geminiApiKey, brandDna, systemPromptBase);
-      }
-    case 'groq':
-      try {
-        return await groq.refineScript(currentScript, instruction, digitalShadow, locale, groqApiKey, brandDna, systemPromptBase);
-      } catch (err: any) {
-        console.warn('[Factory] Groq refineScript failed, falling back to Gemini...', err.message);
-        return await gemini.refineScript(currentScript, instruction, digitalShadow, locale, geminiApiKey, brandDna, systemPromptBase);
-      }
-    case 'gemini':
-    default:
-      try {
-        return await gemini.refineScript(currentScript, instruction, digitalShadow, locale, geminiApiKey, brandDna, systemPromptBase);
-      } catch (err: any) {
-        console.warn('[Factory] Gemini refineScript failed, attempting automatic fallback...', err?.message || err);
-        if (groqApiKey || process.env.GROQ_API_KEY) {
-          try {
-            return await groq.refineScript(currentScript, instruction, digitalShadow, locale, groqApiKey, brandDna, systemPromptBase);
-          } catch (groqErr: any) {
-            console.warn('[Factory] Groq fallback failed for refineScript...', groqErr?.message || groqErr);
-          }
-        }
-        if (anthropicApiKey || process.env.ANTHROPIC_API_KEY) {
-          try {
-            return await anthropic.refineScript(currentScript, instruction, digitalShadow, locale, anthropicApiKey, brandDna, systemPromptBase);
-          } catch (anthropicErr) {}
-        }
-        if (currentScript && typeof currentScript === 'object') {
-          console.warn('[Factory] All AI engines failed for refineScript, returning currentScript as non-blocking fallback');
-          return JSON.parse(JSON.stringify(currentScript));
-        }
-        throw err;
-      }
+    throw err;
   }
 }
 
@@ -243,60 +256,18 @@ export async function generatePreviews(
   options: GenerationOptions = {}
 ) {
   const { engine = 'groq', locale = 'en', anthropicApiKey, geminiApiKey, groqApiKey, brandDna } = options;
-  let systemPromptBase = options.systemPromptBase;
-  if (!systemPromptBase) {
-    try {
-      const promptPath = path.join(process.cwd(), 'Bible_SOT', 'AI_prompts', 'General_script.md');
-      if (fs.existsSync(promptPath)) {
-        systemPromptBase = fs.readFileSync(promptPath, 'utf-8');
-      }
-    } catch (err) {
-      console.warn('[Factory] Failed to read General_script.md', err);
-    }
-  }
+  const systemPromptBase = resolveSystemPromptBase(options.systemPromptBase);
 
-  switch (engine) {
-    case 'claude':
-    case 'claude-byok':
-      try {
-        return await anthropic.generatePreviews(coreIdea, digitalShadow, locale, anthropicApiKey, brandDna, systemPromptBase);
-      } catch (err: any) {
-        console.warn('[Factory] Claude generatePreviews failed, falling back...', err.message);
-        if (groqApiKey || process.env.GROQ_API_KEY) {
-          try {
-            return await groq.generatePreviews(coreIdea, digitalShadow, locale, groqApiKey, brandDna, systemPromptBase);
-          } catch (groqErr) {}
-        }
-        return await gemini.generatePreviews(coreIdea, digitalShadow, locale, geminiApiKey, brandDna, systemPromptBase);
-      }
-    case 'groq':
-      try {
-        return await groq.generatePreviews(coreIdea, digitalShadow, locale, groqApiKey, brandDna, systemPromptBase);
-      } catch (err: any) {
-        console.warn('[Factory] Groq generatePreviews failed, falling back to Gemini...', err.message);
-        return await gemini.generatePreviews(coreIdea, digitalShadow, locale, geminiApiKey, brandDna, systemPromptBase);
-      }
-    case 'gemini':
-    default:
-      try {
-        return await gemini.generatePreviews(coreIdea, digitalShadow, locale, geminiApiKey, brandDna, systemPromptBase);
-      } catch (err: any) {
-        console.warn('[Factory] Gemini generatePreviews failed, attempting automatic fallback...', err?.message || err);
-        if (groqApiKey || process.env.GROQ_API_KEY) {
-          try {
-            return await groq.generatePreviews(coreIdea, digitalShadow, locale, groqApiKey, brandDna, systemPromptBase);
-          } catch (groqErr: any) {
-            console.warn('[Factory] Groq fallback failed for generatePreviews...', groqErr?.message || groqErr);
-          }
-        }
-        if (anthropicApiKey || process.env.ANTHROPIC_API_KEY) {
-          try {
-            return await anthropic.generatePreviews(coreIdea, digitalShadow, locale, anthropicApiKey, brandDna, systemPromptBase);
-          } catch (anthropicErr) {}
-        }
-        throw err;
-      }
-  }
+  return runFreeFirstWithPaidFallback({
+    operation: 'Генерация превью сценариев',
+    engine,
+    groqKey: groqApiKey,
+    geminiKey: geminiApiKey,
+    anthropicKey: anthropicApiKey,
+    groqFn: (k) => groq.generatePreviews(coreIdea, digitalShadow, locale, k, brandDna, systemPromptBase),
+    geminiFn: (k) => gemini.generatePreviews(coreIdea, digitalShadow, locale, k, brandDna, systemPromptBase),
+    anthropicFn: (k) => anthropic.generatePreviews(coreIdea, digitalShadow, locale, k, brandDna, systemPromptBase),
+  });
 }
 
 export async function generateFullScript(
@@ -307,60 +278,18 @@ export async function generateFullScript(
   options: GenerationOptions = {}
 ) {
   const { engine = 'groq', locale = 'en', anthropicApiKey, geminiApiKey, groqApiKey, brandDna } = options;
-  let systemPromptBase = options.systemPromptBase;
-  if (!systemPromptBase) {
-    try {
-      const promptPath = path.join(process.cwd(), 'Bible_SOT', 'AI_prompts', 'General_script.md');
-      if (fs.existsSync(promptPath)) {
-        systemPromptBase = fs.readFileSync(promptPath, 'utf-8');
-      }
-    } catch (err) {
-      console.warn('[Factory] Failed to read General_script.md', err);
-    }
-  }
+  const systemPromptBase = resolveSystemPromptBase(options.systemPromptBase);
 
-  switch (engine) {
-    case 'claude':
-    case 'claude-byok':
-      try {
-        return await anthropic.generateFullScript(coreIdea, selectedStyle, selectedPreview, digitalShadow, locale, anthropicApiKey, brandDna, systemPromptBase);
-      } catch (err: any) {
-        console.warn('[Factory] Claude generateFullScript failed, falling back...', err.message);
-        if (groqApiKey || process.env.GROQ_API_KEY) {
-          try {
-            return await groq.generateFullScript(coreIdea, selectedStyle, selectedPreview, digitalShadow, locale, groqApiKey, brandDna, systemPromptBase);
-          } catch (groqErr) {}
-        }
-        return await gemini.generateFullScript(coreIdea, selectedStyle, selectedPreview, digitalShadow, locale, geminiApiKey, brandDna, systemPromptBase);
-      }
-    case 'groq':
-      try {
-        return await groq.generateFullScript(coreIdea, selectedStyle, selectedPreview, digitalShadow, locale, groqApiKey, brandDna, systemPromptBase);
-      } catch (err: any) {
-        console.warn('[Factory] Groq generateFullScript failed, falling back to Gemini...', err.message);
-        return await gemini.generateFullScript(coreIdea, selectedStyle, selectedPreview, digitalShadow, locale, geminiApiKey, brandDna, systemPromptBase);
-      }
-    case 'gemini':
-    default:
-      try {
-        return await gemini.generateFullScript(coreIdea, selectedStyle, selectedPreview, digitalShadow, locale, geminiApiKey, brandDna, systemPromptBase);
-      } catch (err: any) {
-        console.warn('[Factory] Gemini generateFullScript failed, attempting automatic fallback...', err?.message || err);
-        if (groqApiKey || process.env.GROQ_API_KEY) {
-          try {
-            return await groq.generateFullScript(coreIdea, selectedStyle, selectedPreview, digitalShadow, locale, groqApiKey, brandDna, systemPromptBase);
-          } catch (groqErr: any) {
-            console.warn('[Factory] Groq fallback failed for generateFullScript...', groqErr?.message || groqErr);
-          }
-        }
-        if (anthropicApiKey || process.env.ANTHROPIC_API_KEY) {
-          try {
-            return await anthropic.generateFullScript(coreIdea, selectedStyle, selectedPreview, digitalShadow, locale, anthropicApiKey, brandDna, systemPromptBase);
-          } catch (anthropicErr) {}
-        }
-        throw err;
-      }
-  }
+  return runFreeFirstWithPaidFallback({
+    operation: 'Генерация полного сценария',
+    engine,
+    groqKey: groqApiKey,
+    geminiKey: geminiApiKey,
+    anthropicKey: anthropicApiKey,
+    groqFn: (k) => groq.generateFullScript(coreIdea, selectedStyle, selectedPreview, digitalShadow, locale, k, brandDna, systemPromptBase),
+    geminiFn: (k) => gemini.generateFullScript(coreIdea, selectedStyle, selectedPreview, digitalShadow, locale, k, brandDna, systemPromptBase),
+    anthropicFn: (k) => anthropic.generateFullScript(coreIdea, selectedStyle, selectedPreview, digitalShadow, locale, k, brandDna, systemPromptBase),
+  });
 }
 
 export async function generateTurboScript(
@@ -369,58 +298,16 @@ export async function generateTurboScript(
   options: GenerationOptions = {}
 ) {
   const { engine = 'groq', locale = 'en', anthropicApiKey, geminiApiKey, groqApiKey, brandDna } = options;
-  let systemPromptBase = options.systemPromptBase;
-  if (!systemPromptBase) {
-    try {
-      const promptPath = path.join(process.cwd(), 'Bible_SOT', 'AI_prompts', 'General_script.md');
-      if (fs.existsSync(promptPath)) {
-        systemPromptBase = fs.readFileSync(promptPath, 'utf-8');
-      }
-    } catch (err) {
-      console.warn('[Factory] Failed to read General_script.md', err);
-    }
-  }
+  const systemPromptBase = resolveSystemPromptBase(options.systemPromptBase);
 
-  switch (engine) {
-    case 'claude':
-    case 'claude-byok':
-      try {
-        return await anthropic.generateTurboScript(coreIdea, digitalShadow, locale, anthropicApiKey, brandDna, systemPromptBase);
-      } catch (err: any) {
-        console.warn('[Factory] Claude generateTurboScript failed, falling back...', err.message);
-        if (groqApiKey || process.env.GROQ_API_KEY) {
-          try {
-            return await groq.generateTurboScript(coreIdea, digitalShadow, locale, groqApiKey, brandDna, systemPromptBase);
-          } catch (groqErr) {}
-        }
-        return await gemini.generateTurboScript(coreIdea, digitalShadow, locale, geminiApiKey, brandDna, systemPromptBase);
-      }
-    case 'groq':
-      try {
-        return await groq.generateTurboScript(coreIdea, digitalShadow, locale, groqApiKey, brandDna, systemPromptBase);
-      } catch (err: any) {
-        console.warn('[Factory] Groq generateTurboScript failed, falling back to Gemini...', err.message);
-        return await gemini.generateTurboScript(coreIdea, digitalShadow, locale, geminiApiKey, brandDna, systemPromptBase);
-      }
-    case 'gemini':
-    default:
-      try {
-        return await gemini.generateTurboScript(coreIdea, digitalShadow, locale, geminiApiKey, brandDna, systemPromptBase);
-      } catch (err: any) {
-        console.warn('[Factory] Gemini generateTurboScript failed, attempting automatic fallback...', err?.message || err);
-        if (groqApiKey || process.env.GROQ_API_KEY) {
-          try {
-            return await groq.generateTurboScript(coreIdea, digitalShadow, locale, groqApiKey, brandDna, systemPromptBase);
-          } catch (groqErr: any) {
-            console.warn('[Factory] Groq fallback failed for generateTurboScript...', groqErr?.message || groqErr);
-          }
-        }
-        if (anthropicApiKey || process.env.ANTHROPIC_API_KEY) {
-          try {
-            return await anthropic.generateTurboScript(coreIdea, digitalShadow, locale, anthropicApiKey, brandDna, systemPromptBase);
-          } catch (anthropicErr) {}
-        }
-        throw err;
-      }
-  }
+  return runFreeFirstWithPaidFallback({
+    operation: 'Турбо-генерация сценария',
+    engine,
+    groqKey: groqApiKey,
+    geminiKey: geminiApiKey,
+    anthropicKey: anthropicApiKey,
+    groqFn: (k) => groq.generateTurboScript(coreIdea, digitalShadow, locale, k, brandDna, systemPromptBase),
+    geminiFn: (k) => gemini.generateTurboScript(coreIdea, digitalShadow, locale, k, brandDna, systemPromptBase),
+    anthropicFn: (k) => anthropic.generateTurboScript(coreIdea, digitalShadow, locale, k, brandDna, systemPromptBase),
+  });
 }
